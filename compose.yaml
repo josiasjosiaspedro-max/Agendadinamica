@@ -1,0 +1,17 @@
+services:
+  fluyr:
+    build: .
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      PORT: "3000"
+      DATA_DIR: /data
+      FLUYR_REQUIRE_PRODUCTION: "1"
+    ports:
+      - "127.0.0.1:3000:3000"
+    volumes:
+      - fluyr_data:/data
+    security_opt:
+      - no-new-privileges:true
+volumes:
+  fluyr_data:
