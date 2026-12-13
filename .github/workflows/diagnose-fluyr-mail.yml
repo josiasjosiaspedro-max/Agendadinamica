@@ -8,24 +8,41 @@ permissions:
   contents: read
 jobs:
   inspect:
-    if: github.event_name == 'workflow_dispatch' || github.event.head_commit.message == 'Fluyr diagnostico cadastro oficial v5'
+    if: github.event_name == 'workflow_dispatch' || github.event.head_commit.message == 'Fluyr diagnostico seguro logs Cloudflare v6'
     runs-on: ubuntu-latest
-    timeout-minutes: 3
+    timeout-minutes: 4
     environment: fluyr-production
     steps:
-      - name: Teste real de reenvio pela Cloudflare sem alterar conta
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Diagnostico restrito do servidor
         env:
           PUBLIC_ORIGIN: ${{ vars.PUBLIC_ORIGIN }}
           MAIL_FROM: ${{ vars.MAIL_FROM }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          WRANGLER_SEND_METRICS: "false"
         run: |
+          npx --yes wrangler@4.145.0 --version
+          umask 077
+          log=$(mktemp)
+          trap 'rm -f "$log"' EXIT
+          timeout 35s npx --yes wrangler@4.145.0 tail fluyr-plus --format json --method POST > "$log" 2>&1 &
+          pid=$!
+          sleep 8
           node --input-type=module <<'JS'
           const origin=new URL(process.env.PUBLIC_ORIGIN).origin
           const email=(process.env.MAIL_FROM.match(/<([^>]+)>/)?.[1]||process.env.MAIL_FROM).trim()
-          for(const p of ['/healthz','/api/session']){
-            const r=await fetch(origin+p,{signal:AbortSignal.timeout(15000)})
-            console.log(p+' HTTP '+r.status)
-          }
-          const r=await fetch(origin+'/api/resend',{method:'POST',headers:{origin,'content-type':'application/json'},body:JSON.stringify({email}),signal:AbortSignal.timeout(25000)})
-          const d=await r.json().catch(()=>({}))
-          console.log('Reenvio oficial HTTP '+r.status+'; aceito: '+Boolean(d.ok)+'; erro: '+(d.error||'nenhum'))
+          const r=await fetch(origin+'/api/resend',{method:'POST',headers:{origin,'content-type':'application/json'},body:JSON.stringify({email}),signal:AbortSignal.timeout(20000)})
+          console.log('Reenvio oficial HTTP '+r.status)
+          JS
+          wait "$pid" || true
+          node --input-type=module - "$log" <<'JS'
+          import {readFileSync} from 'node:fs'
+          const s=readFileSync(process.argv[2],'utf8')
+          const allowed=['Falha do servidor','Fluyr API unavailable','TypeError','Error','AbortError','TimeoutError','RangeError','ERR_CRYPTO_INVALID_SCRYPT_PARAMS','ERR_INVALID_ARG_TYPE','Illegal invocation','permission','unauthorized','HTTP 401','HTTP 403','HTTP 500','Could not','Authentication error','10000','10001']
+          for(const x of allowed)if(s.includes(x))console.log('Indicador: '+x)
+          console.log('Eventos recebidos: '+(s.match(/"outcome"/g)||[]).length)
           JS
