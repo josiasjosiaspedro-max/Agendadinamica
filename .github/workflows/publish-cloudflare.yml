@@ -53,9 +53,11 @@ jobs:
           BREVO_API_KEY: ${{ secrets.BREVO_API_KEY }}
           PUBLIC_ORIGIN: ${{ vars.PUBLIC_ORIGIN }}
           MAIL_FROM: ${{ vars.MAIL_FROM }}
-          VAPID_SUBJECT: ${{ vars.VAPID_SUBJECT }}
+          VAPID_SUBJECT: ${{ vars.VAPID_SUBJECT || format('mailto:{0}', vars.MAIL_FROM) }}
           WRANGLER_SEND_METRICS: "false"
-        run: bash scripts/publish-cloudflare.sh
+        run: |
+          export PUBLIC_ORIGIN="${PUBLIC_ORIGIN%/}"
+          bash scripts/publish-cloudflare.sh
       - name: Confirmar disponibilidade HTTPS
         env:
           PUBLIC_ORIGIN: ${{ vars.PUBLIC_ORIGIN }}
@@ -63,21 +65,22 @@ jobs:
           node --input-type=module <<'JS'
           import assert from 'node:assert/strict'
           import {setTimeout as wait} from 'node:timers/promises'
+          const origin=new URL(process.env.PUBLIC_ORIGIN).origin
           let ready=false
           for(let i=0;i<10;i++){
             try {
-              const r=await fetch(process.env.PUBLIC_ORIGIN+'/healthz',{signal:AbortSignal.timeout(5000)})
+              const r=await fetch(origin+'/healthz',{signal:AbortSignal.timeout(5000)})
               if(r.ok && (await r.json()).status==='ok'){ready=true;break}
             } catch {}
             await wait(3000)
           }
           assert.ok(ready,'A publicação ainda não passou na verificação de saúde')
-          const manifest=await fetch(process.env.PUBLIC_ORIGIN+'/manifest.webmanifest')
+          const manifest=await fetch(origin+'/manifest.webmanifest')
           assert.equal(manifest.status,200)
           assert.equal((await manifest.json()).short_name,'Fluyr+')
-          const session=await fetch(process.env.PUBLIC_ORIGIN+'/api/session')
+          const session=await fetch(origin+'/api/session')
           assert.equal(session.status,200)
           assert.equal((await session.json()).mail,true)
-          assert.equal((await fetch(process.env.PUBLIC_ORIGIN+'/sw.js')).status,200)
-          console.log('URL verificada: '+process.env.PUBLIC_ORIGIN)
+          assert.equal((await fetch(origin+'/sw.js')).status,200)
+          console.log('URL verificada: '+origin)
           JS
