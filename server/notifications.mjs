@@ -41,8 +41,8 @@ export function reminderJobs(item, settings = {}, now = Date.now()) {
   return scheduled
 }
 
-export function setUpPush(db, vapid) {
-  webpush.setVapidDetails(process.env.VAPID_SUBJECT || 'https://fluyr.example.org', vapid.publicKey, vapid.privateKey)
+export function setUpPush(db, vapid, subject = process.env.VAPID_SUBJECT || 'https://fluyr.example.org') {
+  webpush.setVapidDetails(subject, vapid.publicKey, vapid.privateKey)
   const insert = db.prepare('INSERT OR IGNORE INTO notifications(id,user_id,record_id,occurrence,due,payload) VALUES (?,?,?,?,?,?)')
   const preferences = db.prepare("SELECT data FROM records WHERE user_id=? AND json_extract(data,'$.kind')='settings' AND deleted=0 LIMIT 1")
   function schedule(row, rebuild = false) {

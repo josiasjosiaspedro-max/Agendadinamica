@@ -30,7 +30,7 @@ export function createDurableDatabase(storage) {
       return {
         all:(...values)=>execute(values).toArray(),
         get:(...values)=>execute(values).toArray()[0],
-        iterate:(...values)=>execute(values),
+        iterate:(...values)=>execute(values).toArray(),
         run(...values) {
           execute(values).toArray()
           // changes() excludes trigger and cascading writes, matching Node SQLite.
