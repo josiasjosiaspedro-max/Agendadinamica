@@ -11,6 +11,6 @@ test('Brevo uses verified sender and rejects failed sends without exposing crede
     return new Response(JSON.stringify({messageId:'test'}),{status:201})
   })
   assert.equal((await transport.sendMail(mail)).messageId,'test')
-  await assert.rejects(brevoMailer('test-key','sender@example.test',async()=>new Response('secret',{status:429})).sendMail(mail),/HTTP 429/)
+  await assert.rejects(brevoMailer('test-key','sender@example.test',async()=>new Response('secret',{status:429})).sendMail(mail),{status:503,code:'MAIL_PROVIDER_429'})
   assert.throws(()=>brevoMailer('test-key','invalid'),/MAIL_FROM/)
 })
