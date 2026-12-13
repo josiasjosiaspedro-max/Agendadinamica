@@ -19,7 +19,7 @@ concurrency:
 jobs:
   validate:
     if: >-
-      ${{ github.ref == 'refs/heads/main' && ((github.event_name == 'workflow_dispatch' && inputs.confirm_free) || (github.event_name == 'push' && github.event.head_commit.message == 'Fluyr release autorizado Workers Free 2026-12-13 v2')) }}
+      ${{ github.ref == 'refs/heads/main' && ((github.event_name == 'workflow_dispatch' && inputs.confirm_free) || (github.event_name == 'push' && github.event.head_commit.message == 'Fluyr release autorizado Workers Free 2026-12-13 icon')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -39,7 +39,7 @@ jobs:
       - run: node tests/cloudflare-smoke.mjs
   publish:
     if: >-
-      ${{ github.ref == 'refs/heads/main' && ((github.event_name == 'workflow_dispatch' && inputs.confirm_free) || (github.event_name == 'push' && github.event.head_commit.message == 'Fluyr release autorizado Workers Free 2026-12-13 v2')) }}
+      ${{ github.ref == 'refs/heads/main' && ((github.event_name == 'workflow_dispatch' && inputs.confirm_free) || (github.event_name == 'push' && github.event.head_commit.message == 'Fluyr release autorizado Workers Free 2026-12-13 icon')) }}
     needs: validate
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -88,5 +88,15 @@ jobs:
           assert.equal(session.status,200)
           assert.equal((await session.json()).mail,true)
           assert.equal((await fetch(origin+'/sw.js')).status,200)
+          const {createHash}=await import('node:crypto')
+          const {readFileSync}=await import('node:fs')
+          for(const path of ['/icon-192.png','/icon-512.png','/icon-mask.png','/brand.svg']){
+            const r=await fetch(origin+path+'?release=icon-20261213',{cache:'no-store'})
+            assert.equal(r.status,200)
+            const actual=createHash('sha256').update(Buffer.from(await r.arrayBuffer())).digest('hex')
+            const expected=createHash('sha256').update(readFileSync('dist'+path)).digest('hex')
+            assert.equal(actual,expected,'Arquivo de identidade visual diferente: '+path)
+            console.log('Icone verificado: '+path)
+          }
           console.log('URL verificada: '+origin)
           JS
