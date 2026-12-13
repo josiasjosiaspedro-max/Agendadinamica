@@ -51,6 +51,17 @@ export function dateAt(date, time = '09:00', zone = 'UTC') {
   }
   return guess
 }
+export const WEEKDAYS = ['MO','TU','WE','TH','FR','SA','SU']
+export const BUSINESS_DAYS = WEEKDAYS.slice(0,5)
+export function selectedWeekdays(item) {
+  return item.recurrence === 'weekly' && Array.isArray(item.weekdays) && item.weekdays.length && item.weekdays.every(day => WEEKDAYS.includes(day)) ? item.weekdays : null
+}
+export function recurrenceRule(item) {
+  if (item.rrule) return item.rrule
+  if (!item.recurrence) return ''
+  const days = selectedWeekdays(item)
+  return 'FREQ='+item.recurrence.toUpperCase()+';INTERVAL='+(item.interval || 1)+(days ? ';BYDAY='+days.join(',') : '')+(item.until ? ';UNTIL='+item.until.replaceAll('-','')+'T235959Z' : '')
+}
 const frequencies = { daily:RRule.DAILY, weekly:RRule.WEEKLY, monthly:RRule.MONTHLY, yearly:RRule.YEARLY }
 export function occurrences(item, from, to) {
   if (!item.date || item.deleted) return []
@@ -59,7 +70,7 @@ export function occurrences(item, from, to) {
   try {
   const rule = item.rrule
     ? rrulestr(item.rrule, { dtstart:base })
-    : new RRule({ freq: frequencies[item.recurrence] ?? RRule.WEEKLY, dtstart:base, interval: Number(item.interval || 1), until: item.until ? dayDate(item.until) : undefined })
+    : new RRule({ freq: frequencies[item.recurrence] ?? RRule.WEEKLY, dtstart:base, interval: Number(item.interval || 1), until: item.until ? dayDate(item.until) : undefined, ...(selectedWeekdays(item) ? {byweekday:selectedWeekdays(item).map(day=>RRule[day])} : {}) })
   return rule.between(dayDate(from), dayDate(to), true)
     .map(date => date.toISOString().slice(0, 10))
     .filter(date => !(item.exceptions || []).includes(date))

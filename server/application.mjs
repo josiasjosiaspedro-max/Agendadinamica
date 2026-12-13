@@ -1,6 +1,6 @@
 import { createHash, randomBytes, randomUUID, scrypt as derive, timingSafeEqual } from 'node:crypto'
 import { promisify } from 'node:util'
-import { kinds } from '../src/domain.js'
+import { kinds, WEEKDAYS } from '../src/domain.js'
 import { validSubscription } from './notifications.mjs'
 import { googleCalendar } from './google-calendar.mjs'
 import { readAttachment, writeAttachment } from './attachments.mjs'
@@ -159,6 +159,7 @@ function cleanRecord(input) {
     if (values != null && (!Array.isArray(values) || values.length > 16 || values.some(n => !Number.isInteger(n) || n < 0 || n > 10080))) throw error('Os lembretes devem estar entre 0 e 10.080 minutos.')
   }
   if (data.rrule && (typeof data.rrule !== 'string' || !/^FREQ=(DAILY|WEEKLY|MONTHLY|YEARLY)(;[A-Z]+=[A-Z0-9,+-]+)*$/.test(data.rrule) || data.rrule.length > 300)) throw error('Recorrência ICS incompatível.')
+  if (data.weekdays != null && (data.recurrence !== 'weekly' || data.rrule || !data.date || !Array.isArray(data.weekdays) || !data.weekdays.length || data.weekdays.length>7 || data.weekdays.some(day=>!WEEKDAYS.includes(day)) || new Set(data.weekdays).size!==data.weekdays.length)) throw error('Selecione dias da semana válidos e uma data inicial.')
   if (data.interval != null && (!Number.isInteger(data.interval) || data.interval < 1 || data.interval > 366)) throw error('Intervalo de recorrência inválido.')
   return data
 }

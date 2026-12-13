@@ -1,5 +1,5 @@
 import { createCipheriv, createDecipheriv, randomBytes, createHash, randomUUID } from 'node:crypto'
-import { addDays, dateAt, today } from '../src/domain.js'
+import { addDays, dateAt, recurrenceRule, today } from '../src/domain.js'
 
 const root='https://www.googleapis.com/calendar/v3'
 const fail=(message,status=400)=>Object.assign(new Error(message),{status})
@@ -22,7 +22,7 @@ export function packGoogleEvent(item) {
   const start=allDay ? {date:item.date} : {dateTime:new Date(dateAt(item.date,item.time,zone)).toISOString(),timeZone:zone}
   const end=allDay ? {date:addDays(item.date,1)} : {dateTime:new Date(item.end ? dateAt(item.date,item.end,zone) : dateAt(item.date,item.time,zone)+3600000).toISOString(),timeZone:zone}
   const until=item.until ? ';UNTIL='+item.until.replaceAll('-','')+'T235959Z' : ''
-  const rule=item.rrule || (item.recurrence ? 'FREQ='+item.recurrence.toUpperCase()+';INTERVAL='+(item.interval || 1)+until : '')
+  const rule=recurrenceRule(item)
   const recurrence=rule ? ['RRULE:'+rule] : []
   if (rule && item.exceptions?.length) recurrence.push('EXDATE'+(allDay ? ';VALUE=DATE:' : ':')+item.exceptions.map(day=>allDay ? day.replaceAll('-','') : new Date(dateAt(day,item.time,zone)).toISOString().replace(/[-:]/g,'').replace(/\.\d+Z$/,'Z')).join(','))
   return { summary:item.title,description:item.description || '',location:item.location || '',start,end,recurrence }

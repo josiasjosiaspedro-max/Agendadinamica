@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { ArrowUpRight, Bell, CalendarDays, Check, Copy, File, Link, Paperclip, Plus, Share2, Trash2 } from 'lucide-react'
-import { DEFAULT_REMINDERS, addDays, conflicts, formatDay, kinds, offsetLabel, priorities, progress, safeUrl, statuses, systemZone } from './domain.js'
+import { BUSINESS_DAYS, WEEKDAYS, DEFAULT_REMINDERS, addDays, conflicts, dayDate, formatDay, kinds, offsetLabel, priorities, progress, safeUrl, selectedWeekdays, statuses, systemZone } from './domain.js'
 import { IconButton, Modal, kindIcons } from './ui.jsx'
 import { api } from './store.js'
 
@@ -85,6 +85,19 @@ export function RecordEditor({ item,records,settings,onClose,onSave,onRemove,acc
   }
   const viewOnly = item.permission==='view'
   const set = (key,value) => { setData(previous => ({...previous,[key]:value})); if(item.id && item.kind==='note') setNoteDirty(true); setWarned(false); setProblem('') }
+  const chosenDays = selectedWeekdays(data)
+  const recurrenceChoice = chosenDays ? (chosenDays.length===5 && BUSINESS_DAYS.every(day=>chosenDays.includes(day)) ? 'business' : 'custom') : data.rrule ? 'imported' : data.recurrence || ''
+  const changeRecurrence = choice => {
+    const weekday = data.date ? WEEKDAYS[(dayDate(data.date).getUTCDay()+6)%7] : 'MO'
+    const days = choice==='business' ? [...BUSINESS_DAYS] : choice==='custom' ? [...(chosenDays || [weekday])] : undefined
+    setData(previous=>({...previous, recurrence:days ? 'weekly' : choice, weekdays:days, rrule:'', ...(days && !chosenDays ? {interval:1} : {})}))
+    setWarned(false); setProblem('')
+  }
+  const toggleWeekday = day => {
+    const current = chosenDays || []
+    if (current.length===1 && current.includes(day)) { setProblem('Selecione pelo menos um dia da semana.'); return }
+    set('weekdays',WEEKDAYS.filter(value=>value===day ? !current.includes(value) : current.includes(value)))
+  }
   const categories = records.filter(x => x.kind==='category')
   const projects = records.filter(x => x.kind==='project')
   const options = (name,key,values) => <label>{name}<select value={data[key] || ''} onChange={e => set(key,e.target.value)}>{values.map(([value,label]) => <option value={value} key={value}>{label}</option>)}</select></label>
@@ -93,6 +106,7 @@ export function RecordEditor({ item,records,settings,onClose,onSave,onRemove,acc
     e.preventDefault()
     if (saving || viewOnly) return
     if (data.end && data.time && data.end<=data.time && !data.allDay) { setProblem('O horário final precisa ser posterior ao início.'); return }
+    if (chosenDays && !data.date) { setProblem('Informe a data inicial da recorrência.'); return }
     const overlaps = conflicts(data,records)
     if (!warned && overlaps.length) { setWarned(true); setProblem('Conflito de horário com '+overlaps.map(x => x.title).join(', ')+'. Confira antes de salvar.'); return }
     setSaving(true)
@@ -130,7 +144,7 @@ export function RecordEditor({ item,records,settings,onClose,onSave,onRemove,acc
           {!['note','project','category'].includes(item.kind) && <label>Descrição<textarea rows={3} maxLength={18000} value={data.description || ''} onChange={e => set('description',e.target.value)}/></label>}
           {['event','note','project','goal','category'].includes(item.kind) && <div className="field"><span>Cor</span><div className="swatches">{colors.map((color,i) => <button key={color} type="button" style={{background:color}} className={data.color===color ? 'picked' : ''} aria-label={'Cor '+['lilás','azul','verde','coral','âmbar','rosa'][i]} aria-pressed={data.color===color} onClick={() => set('color',color)}>{data.color===color && <Check size={14}/>}</button>)}</div></div>}
           {item.kind==='note' && <label className="check-label"><input type="checkbox" checked={Boolean(data.pinned)} onChange={e => set('pinned',e.target.checked)}/> Fixar anotação</label>}
-          {recurring.includes(item.kind) && <div className="form-grid">{options('Recorrência','recurrence',[['','Sem recorrência'],['daily','Diária'],['weekly','Semanal'],['monthly','Mensal'],['yearly','Anual']])}{data.recurrence && input('Repetir a cada','interval','number',{min:1,max:366,placeholder:'1'})}{data.recurrence && input('Até','until','date',{ min:data.date })}</div>}
+          {recurring.includes(item.kind) && <><div className="form-grid"><label>Recorrência<select value={recurrenceChoice} onChange={e=>changeRecurrence(e.target.value)}>{data.rrule && <option value="imported">Recorrência importada</option>}{[['','Sem recorrência'],['daily','Diária'],['business','Dias úteis (segunda a sexta)'],['weekly','Semanal'],['custom','Dias da semana (personalizar)'],['monthly','Mensal'],['yearly','Anual']].map(([value,label])=><option key={value} value={value}>{label}</option>)}</select></label>{data.recurrence && input(chosenDays ? 'Repetir a cada (semanas)' : 'Repetir a cada','interval','number',{min:1,max:366,placeholder:'1'})}{data.recurrence && input('Até','until','date',{ min:data.date })}</div>{chosenDays && <div className="field"><span>Dias da semana</span><div className="chips">{WEEKDAYS.map((day,index)=><button key={day} type="button" className={chosenDays.includes(day) ? 'chip selected' : 'chip'} aria-label={['Segunda-feira','Terça-feira','Quarta-feira','Quinta-feira','Sexta-feira','Sábado','Domingo'][index]} aria-pressed={chosenDays.includes(day)} onClick={()=>toggleWeekday(day)}>{['Seg','Ter','Qua','Qui','Sex','Sáb','Dom'][index]}</button>)}</div><small>O item se repete somente nos dias selecionados. Os avisos antecipados mantêm a antecedência configurada, inclusive aos fins de semana.</small></div>}</>}
           {timed.includes(item.kind) && <ReminderPicker values={data.reminders ?? (item.kind==='event' ? settings.reminderOffsets || DEFAULT_REMINDERS : item.kind==='reminder' ? [0] : ['pay','receive'].includes(item.kind) ? [1440] : [])} set={values => set('reminders',values)}/>}
           {['task','goal','note'].includes(item.kind) && <div className="field"><span>{item.kind==='task' ? 'Subtarefas' : item.kind==='note' ? 'Lista de verificação' : 'Etapas'}</span>
             {(data.subtasks || []).map((step,i) => <div className="inline" key={i}><label className="check-label"><input type="checkbox" checked={step.done} onChange={() => set('subtasks',data.subtasks.map((x,j) => j===i ? {...x,done:!x.done} : x))}/>{step.title}</label><IconButton label={'Remover '+step.title} icon={Trash2} onClick={() => set('subtasks',data.subtasks.filter((_,j) => i!==j))}/></div>)}

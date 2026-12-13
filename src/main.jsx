@@ -128,7 +128,7 @@ function App() {
       const { occurrence,originalDate,...updated }=item
       if (mode==='one') {
         await save({...base,exceptions:[...new Set([...(base.exceptions || []),occurrence])]})
-        await save({...updated,id:undefined,permission:'owner',exceptions:[],checks:[],recurrence:'',rrule:'',until:''})
+        await save({...updated,id:undefined,permission:'owner',exceptions:[],checks:[],recurrence:'',weekdays:undefined,rrule:'',until:''})
       } else if (mode==='next') {
         if(occurrence===base.date) await save(updated)
         else {await save(recurrenceEnd(base,occurrence));await save({...updated,id:undefined,permission:'owner',exceptions:(base.exceptions || []).filter(day=>day>=occurrence),checks:(base.checks || []).filter(day=>day>=occurrence)})}

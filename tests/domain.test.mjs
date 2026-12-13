@@ -52,3 +52,19 @@ test('Google Agenda converte horários e eventos recorrentes com fuso',async()=>
   assert.equal(roundtrip.time,'14:00')
   assert.equal(roundtrip.end,'15:00')
 })
+
+test('dias úteis e personalizados respeitam data inicial, intervalo, fim e exceções',()=>{
+  const base={id:'rotina',kind:'habit',title:'Rotina',date:'2026-12-12',recurrence:'weekly',weekdays:['MO','TU','WE','TH','FR'],until:'2026-12-21',exceptions:['2026-12-16']}
+  assert.deepEqual(occurrences(base,'2026-12-12','2026-12-22').map(x=>x.date),['2026-12-14','2026-12-15','2026-12-17','2026-12-18','2026-12-21'])
+  assert.deepEqual(occurrences({...base,date:'2026-12-14',weekdays:['MO','WE','FR'],interval:2,until:'2026-12-31',exceptions:[]},'2026-12-14','2026-12-31').map(x=>x.date),['2026-12-14','2026-12-16','2026-12-18','2026-12-28','2026-12-30'])
+  assert.deepEqual(occurrences({...base,weekdays:['SA','SU'],exceptions:[]},'2026-12-12','2026-12-21').map(x=>x.date),['2026-12-12','2026-12-13','2026-12-19','2026-12-20'])
+  assert.deepEqual(occurrences({...base,weekdays:undefined,exceptions:[]},'2026-12-12','2026-12-21').map(x=>x.date),['2026-12-12','2026-12-19'])
+})
+test('recorrência selecionada preserva avisos antecipados mesmo no fim de semana',()=>{
+  const item={id:'rotina',kind:'event',title:'Rotina',date:'2026-12-14',recurrence:'weekly',weekdays:['MO','TU','WE','TH','FR'],until:'2026-12-15',time:'09:00',zone:'America/Recife',reminders:[1440,180,60,0]}
+  const jobs=reminderJobs(item,{},Date.parse('2026-12-12T00:00:00Z'))
+  assert.equal(jobs.length,8)
+  assert.equal(jobs.find(x=>x.occurrence==='2026-12-14' && x.id.endsWith(':1440')).due,Date.parse('2026-12-13T12:00:00Z'))
+  assert.ok(jobs.every(x=>['2026-12-14','2026-12-15'].includes(x.occurrence)))
+  assert.match(exportIcs([item]),/RRULE:FREQ=WEEKLY;INTERVAL=1;BYDAY=MO,TU,WE,TH,FR/)
+})

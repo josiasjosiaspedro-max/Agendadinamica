@@ -1,4 +1,4 @@
-import { dateAt, safeUrl } from './domain.js'
+import { dateAt, recurrenceRule, safeUrl } from './domain.js'
 const escape = value => String(value || '').replaceAll('\\','\\\\').replaceAll('\n','\\n').replaceAll(',','\\,').replaceAll(';','\\;')
 const unescape = value => value.replace(/\\([nN,;\\])/g,(_,c) => c.toLowerCase()==='n' ? '\n' : c)
 const stamp = ms => new Date(ms).toISOString().replace(/[-:]/g,'').replace(/\.\d{3}Z/,'Z')
@@ -8,7 +8,7 @@ export function exportIcs(events) {
   return ['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Fluyr+//Agenda//PT-BR','CALSCALE:GREGORIAN',...events.filter(x=>x.kind==='event' && x.date).flatMap(x => {
     const zone = x.zone || 'UTC'
     const allDay = x.allDay || !x.time
-    return ['BEGIN:VEVENT','UID:'+(x.icsUid || x.id+'@fluyr.local'),'DTSTAMP:'+stamp(Date.now()),allDay ? 'DTSTART;VALUE=DATE:'+keyDate(x.date) : 'DTSTART:'+stamp(dateAt(x.date,x.time,zone)),x.end && !allDay ? 'DTEND:'+stamp(dateAt(x.date,x.end,zone)) : '', 'SUMMARY:'+escape(x.title),x.description ? 'DESCRIPTION:'+escape(x.description) : '',x.location ? 'LOCATION:'+escape(x.location) : '',safeUrl(x.link) ? 'URL:'+safeUrl(x.link) : '',x.rrule || x.recurrence ? 'RRULE:'+(x.rrule || ('FREQ='+x.recurrence.toUpperCase()+';INTERVAL='+(x.interval || 1)+(x.until ? ';UNTIL='+keyDate(x.until)+'T235959Z' : ''))) : '', x.exceptions?.length ? 'EXDATE'+(allDay ? ';VALUE=DATE:' : ':')+x.exceptions.map(d=>allDay ? keyDate(d) : stamp(dateAt(d,x.time,zone))).join(',') : '', 'END:VEVENT'].filter(Boolean)
+    return ['BEGIN:VEVENT','UID:'+(x.icsUid || x.id+'@fluyr.local'),'DTSTAMP:'+stamp(Date.now()),allDay ? 'DTSTART;VALUE=DATE:'+keyDate(x.date) : 'DTSTART:'+stamp(dateAt(x.date,x.time,zone)),x.end && !allDay ? 'DTEND:'+stamp(dateAt(x.date,x.end,zone)) : '', 'SUMMARY:'+escape(x.title),x.description ? 'DESCRIPTION:'+escape(x.description) : '',x.location ? 'LOCATION:'+escape(x.location) : '',safeUrl(x.link) ? 'URL:'+safeUrl(x.link) : '',recurrenceRule(x) ? 'RRULE:'+recurrenceRule(x) : '', x.exceptions?.length ? 'EXDATE'+(allDay ? ';VALUE=DATE:' : ':')+x.exceptions.map(d=>allDay ? keyDate(d) : stamp(dateAt(d,x.time,zone))).join(',') : '', 'END:VEVENT'].filter(Boolean)
   }),'END:VCALENDAR'].join('\r\n')+'\r\n'
 }
 export function importIcs(text,zone) {

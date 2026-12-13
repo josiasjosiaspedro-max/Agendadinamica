@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { ArrowUpRight, CalendarDays, ChevronLeft, ChevronRight, Clock3, Download, Filter, FolderKanban, LayoutGrid, List, ListChecks, Plus, Search, TrendingUp, Upload, Wallet } from 'lucide-react'
-import { addDays, addMonths, eventRange, formatDay, kinds, moduleForKind, money, monthCells, priorities, progress, statuses, upperFirst, weekStart } from './domain.js'
+import { addDays, addMonths, occurrences, selectedWeekdays, eventRange, formatDay, kinds, moduleForKind, money, monthCells, priorities, progress, statuses, upperFirst, weekStart } from './domain.js'
 import { CalendarMini, Empty, IconButton, kindIcons, PageHeading, PanelTitle, TaskRow, TimelineRow, WeekEvent } from './ui.jsx'
 import { download, exportIcs, importIcs } from './ics.js'
 
@@ -111,7 +111,7 @@ export function ModulePage({ view,items,today,create,open,save,toggle }) {
     <button className="module-open" onClick={()=>open(x)}><span className="module-icon" style={{ '--item-color':x.color || '#7161e9' }}><Icon size={19}/></span><span><strong>{x.title}</strong><small>{x.pinned ? 'Fixada · ' : ''}{x.folder ? x.folder+' · ' : ''}{x.date ? formatDay(x.date) : statuses[x.status] || kinds[x.kind]}</small></span><ArrowUpRight size={16}/></button>
     {x.description && <p>{x.description}</p>}
     {['goal','project'].includes(x.kind) && <div className="progress-info"><progress max="100" value={progress(x,items)}/><strong>{progress(x,items)}%</strong></div>}
-    {x.kind==='habit' && <div className="habit-section"><div className="habit-days">{Array.from({length:7},(_,i)=>addDays(today,i-6)).map(day=><button key={day} className={x.checks?.includes(day) ? 'checked' : ''} aria-label={'Registrar '+formatDay(day)} aria-pressed={Boolean(x.checks?.includes(day))} onClick={()=>toggle({...x,date:day,occurrence:day})}>{formatDay(day,{weekday:'short'}).slice(0,1)}</button>)}</div><small>{x.checks?.filter(d=>d>=addDays(today,-6) && d<=today).length || 0} registros nos últimos 7 dias</small></div>}
+    {x.kind==='habit' && <div className="habit-section"><div className="habit-days">{Array.from({length:7},(_,i)=>addDays(today,i-6)).map(day=><button key={day} className={x.checks?.includes(day) ? 'checked' : ''} aria-label={'Registrar '+formatDay(day)} aria-pressed={Boolean(x.checks?.includes(day))} disabled={x.permission==='view' || Boolean(selectedWeekdays(x) && !occurrences(x,day,day).length && !x.checks?.includes(day))} onClick={()=>toggle({...x,date:day,occurrence:day})}>{formatDay(day,{weekday:'short'}).slice(0,1)}</button>)}</div><small>{x.checks?.filter(d=>d>=addDays(today,-6) && d<=today).length || 0} registros nos últimos 7 dias</small></div>}
     {view==='finance' && <div className="finance-line"><strong>{money(x.amount)}</strong><button className="button" onClick={()=>toggle(x)} disabled={x.permission==='view'}>{x.status==='done' || x.checks?.includes(x.date) ? 'Reabrir' : x.kind==='pay' ? 'Marcar como paga' : 'Marcar como recebida'}</button></div>}
   </div>
   return <><PageHeading title={title} subtitle={subtitle} action={()=>create(kind)} label={view==='finance' ? 'Conta a pagar' : 'Adicionar'}>{view==='finance' && <button className="button" onClick={()=>create('receive')}><Plus size={16}/> Conta a receber</button>}</PageHeading>
