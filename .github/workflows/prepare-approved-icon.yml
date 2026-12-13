@@ -1,0 +1,40 @@
+name: Prepare approved Fluyr icon
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/prepare-approved-icon.yml']
+permissions:
+  contents: write
+jobs:
+  prepare:
+    if: github.event.head_commit.message == 'Prepare approved Fluyr icon assets'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python -m pip install Pillow
+      - name: Render approved artwork in installation sizes
+        run: |
+          python - <<'PY'
+          from PIL import Image
+          from pathlib import Path
+          import base64, hashlib
+          p=Path('public/fluyr-approved.webp')
+          assert hashlib.sha256(p.read_bytes()).hexdigest() == '87baceca0448e14db6c0a166b370d9955dbe427b13e7016be9fbb273ad740679'
+          src=Image.open(p).convert('RGB')
+          for n in (192,512):
+              src.resize((n,n),Image.Resampling.LANCZOS).save(f'public/icon-{n}.png',optimize=True)
+          # Maskable icon: keep all the approved mark inside the safe zone.
+          canvas=Image.new('RGB',(512,512),'#1264aa')
+          icon=src.resize((352,352),Image.Resampling.LANCZOS)
+          canvas.paste(icon,(80,80))
+          canvas.save('public/icon-mask.png',optimize=True)
+          encoded=base64.b64encode(Path('public/icon-192.png').read_bytes()).decode('ascii')
+          Path('public/brand.svg').write_text('<svg xmlns="http://www.w3.org/2000/svg" width="192" height="192" viewBox="0 0 192 192"><image width="192" height="192" href="data:image/png;base64,'+encoded+'"/></svg>')
+          PY
+      - name: Save only brand assets
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add public/icon-192.png public/icon-512.png public/icon-mask.png public/brand.svg
+          git commit -m 'Apply approved F plus artwork to all icon assets'
+          git push origin HEAD:main
