@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { appointmentConflicts } from './appointments.js'
 
 export async function api(path, data) {
   const response = await fetch('/api/' + path, data === undefined ? {} : {
@@ -167,6 +168,17 @@ export function useWorkspace() {
     if (scopedUser.current) void sync()
     return value
   }
+  async function saveBatch(items) {
+    if (!scopedUser.current || !scope.current || scope.current==='local') throw new Error('Entre na sua conta para salvar os dados.')
+    const latest=current.current
+    if (!Array.isArray(items) || !items.length || items.length>100) throw new Error('Lista de atendimentos inválida.')
+    if (appointmentConflicts(items,latest.records.filter(x=>!x.deleted)).length) throw new Error('A agenda mudou. Confira os horários antes de salvar.')
+    const values=items.map(item=>({...item,id:crypto.randomUUID(),deleted:false,version:1,updatedAt:Date.now(),permission:'owner'}))
+    const queue=[...latest.queue,...values.map(value=>({operation:crypto.randomUUID(),id:value.id,base:0,data:value,deleted:false}))]
+    await apply({...latest,queue,records:[...latest.records,...values]})
+    void sync()
+    return values
+  }
   async function resolveConflict(conflict,keep) {
     const latest = current.current
     await apply({ ...latest,conflicts:latest.conflicts.filter(x => x.id !== conflict.id) })
@@ -190,5 +202,5 @@ export function useWorkspace() {
     await write(session.user.id,empty())
     setAccount({ ...session,user:null })
   }
-  return { session,setAccount,scopeId,ready:scope.current===scopeId,status:online ? status : 'Offline',online,issue,queue:snapshot.queue.length,records:snapshot.records.filter(x => !x.deleted),conflicts:snapshot.conflicts,save,sync,logout,deleteLocalAccount,resolveConflict,migrateLocal }
+  return { session,setAccount,scopeId,ready:scope.current===scopeId,status:online ? status : 'Offline',online,issue,queue:snapshot.queue.length,records:snapshot.records.filter(x => !x.deleted),conflicts:snapshot.conflicts,save,saveBatch,sync,logout,deleteLocalAccount,resolveConflict,migrateLocal }
 }

@@ -6,7 +6,7 @@ import { addDays, addMonths, formatDay, monthCells, upperFirst, weekStart } from
 export const navigation = [
   ['home','Meu dia',House],['calendar','Agenda',CalendarDays],['tasks','Tarefas',ListChecks],['notes','Anotações',NotebookPen],
   ['projects','Projetos',FolderKanban],['goals','Metas',Target],['habits','Hábitos',Zap],
-  ['finance','Finanças',Wallet],['wishes','Lista de desejos',Heart],['history','Histórico',History],['reports','Relatórios',TrendingUp],
+  ['finance','Atendimentos',CalendarDays],['wishes','Lista de desejos',Heart],['history','Histórico',History],['reports','Relatórios',TrendingUp],
   ['assistant','Assistente',Sparkles],['notifications','Notificações',Bell],['settings','Configurações',Settings2],['admin','Administração',ShieldCheck],
 ]
 export const optional = ['notes','projects','goals','habits','finance','wishes','reports','assistant']
@@ -95,7 +95,7 @@ export function TimelineRow({ item,open,category }) {
   return <div className="timeline-row">
     <div className="timeline-time">{item.allDay ? 'Dia todo' : item.time || 'Dia todo'}{item.end && !item.allDay && <small>{item.end}</small>}</div>
     <button className="timeline-item" onClick={() => open(item)} style={{ '--item-color':item.color || category?.color || '#7161e9' }}>
-      <span className="timeline-icon"><Icon size={17}/></span><span><strong>{item.title}</strong><small>{category?.title || (item.kind==='reminder' ? 'Lembrete' : 'Compromisso')}{item.location ? ' · '+item.location : ''}</small></span><ChevronRight size={16}/>
+      <span className="timeline-icon"><Icon size={17}/></span><span><strong>{item.title}</strong><small>{category?.title || (item.appointment ? 'Atendimento' : item.kind==='reminder' ? 'Lembrete' : 'Compromisso')}{item.location ? ' · '+item.location : ''}</small></span><ChevronRight size={16}/>
     </button>
   </div>
 }

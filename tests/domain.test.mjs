@@ -68,3 +68,16 @@ test('recorrência selecionada preserva avisos antecipados mesmo no fim de seman
   assert.ok(jobs.every(x=>['2026-12-14','2026-12-15'].includes(x.occurrence)))
   assert.match(exportIcs([item]),/RRULE:FREQ=WEEKLY;INTERVAL=1;BYDAY=MO,TU,WE,TH,FR/)
 })
+
+test('agenda atendimento em lote, mantém ordem e calcula intervalos sem sobreposição',async()=>{
+  const {appointmentSlots,appointmentConflicts,importPatientNames}=await import('../src/appointments.js')
+  const names=importPatientNames('\uFEFFNome\r\n"Ana Teste"\r\nBruno Teste\r\n',true)
+  const slots=appointmentSlots(names,'08:00',30,'2026-12-14')
+  assert.deepEqual(slots.map(x=>[x.title,x.time,x.end]),[['Ana Teste','08:00','08:30'],['Bruno Teste','08:30','09:00']])
+  assert.ok(slots.every(x=>x.kind==='event' && x.appointment))
+  assert.deepEqual(appointmentConflicts(slots,[{id:'outro',title:'Reunião',kind:'event',date:'2026-12-14',time:'08:15',end:'08:30'}]),['08:00'])
+  assert.throws(()=>appointmentSlots(names,'23:30',30,'2026-12-14'),/meia-noite/)
+  assert.throws(()=>appointmentSlots(names,'08:00',0,'2026-12-14'),/duração/)
+  assert.throws(()=>importPatientNames('Nome;CPF\nAna;123',true),/única coluna/)
+  assert.equal(reminderJobs({...slots[0],id:'teste',zone:'UTC',reminders:[0]}, {},Date.parse('2026-12-14T07:00:00Z'))[0].payload.body,'Abra o Fluyr+ para ver seu lembrete.')
+})

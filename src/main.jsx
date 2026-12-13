@@ -10,6 +10,7 @@ import { Header, IconButton, Modal, MobileNav, PageHeading, Sidebar, kindIcons, 
 const CalendarPage=lazy(()=>import('./pages.jsx').then(m=>({default:m.CalendarPage})))
 const TasksPage=lazy(()=>import('./pages.jsx').then(m=>({default:m.TasksPage})))
 const ModulePage=lazy(()=>import('./pages.jsx').then(m=>({default:m.ModulePage})))
+const AppointmentsPage=lazy(()=>import('./appointments.jsx'))
 const SearchPanel=lazy(()=>import('./pages.jsx').then(m=>({default:m.SearchPanel})))
 const Reports=lazy(()=>import('./pages.jsx').then(m=>({default:m.Reports})))
 const RecordEditor=lazy(()=>import('./records.jsx').then(m=>({default:m.RecordEditor})))
@@ -174,11 +175,12 @@ function App() {
   if (session.loading || (user && !workspace.ready)) return <main className="auth-screen"><div className="auth-card"><img src="/icon-192.png" alt="Fluyr+" width="76" height="76"/>{loading}</div></main>
   if (!user) return <main className="auth-screen"><div className="auth-card"><img src="/icon-192.png" alt="Fluyr+" width="76" height="76"/><p className="auth-brand">Fluyr+</p><p className="muted-text">Organize seu tempo. Simplifique sua vida.</p><p className="auth-message">Entre ou crie sua conta gratuita para acessar sua agenda em qualquer dispositivo.</p>{!workspace.online && <p role="status" className="form-info">Conecte-se à internet para entrar ou criar uma conta.</p>}<Suspense fallback={loading}><AuthDialog required session={session} setAccount={workspace.setAccount} initial={modal?.kind==='auth' ? modal.mode : 'login'} token={modal?.token} close={close} notify={notify}/><details className="auth-privacy"><summary>Privacidade e proteção de dados</summary><PrivacyPage/></details></Suspense></div></main>
   let page
-  const common={items,today:currentDay,date,setDate,settings,create,open,toggle,save,notify}
+  const common={items,today:currentDay,date,setDate,settings,create,open,toggle,save,saveBatch:workspace.saveBatch,notify}
   if(view==='home') page=<Dashboard {...common} user={user} go={go}/>
   else if(view==='calendar') page=<CalendarPage {...common} move={move}/>
   else if(view==='tasks') page=<TasksPage key={taskFilter} {...common} initialFilter={taskFilter}/>
-  else if(['notes','projects','goals','habits','finance','wishes'].includes(view)) page=<ModulePage key={view} {...common} view={view}/>
+  else if(view==='finance') page=<AppointmentsPage {...common}/>
+  else if(['notes','projects','goals','habits','wishes'].includes(view)) page=<ModulePage key={view} {...common} view={view}/>
   else if(view==='settings') page=<SettingsPage {...common} workspace={workspace} change={change} auth={auth} installer={installer} install={install} go={go}/>
   else if(view==='reports') page=<Reports {...common}/>
   else if(view==='assistant') page=<Assistant {...common} voice={voice}/>

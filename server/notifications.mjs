@@ -26,7 +26,7 @@ export function reminderJobs(item, settings = {}, now = Date.now()) {
       id: `${item.id}:${entry.date}:${due + offset * 60000}:${offset}`, occurrence:entry.date, due,
       payload: {
         title: 'Fluyr+ • Lembrete',
-        body: settings.privatePush ? 'Abra o Fluyr+ para ver seu lembrete.' : `${item.title} • ${time}${offset ? ' · ' + offsetLabel(offset) : ''}${item.location ? ' • ' + item.location : ''}`,
+        body: settings.privatePush || item.appointment ? 'Abra o Fluyr+ para ver seu lembrete.' : `${item.title} • ${time}${offset ? ' · ' + offsetLabel(offset) : ''}${item.location ? ' • ' + item.location : ''}`,
         url: '/?item=' + item.id,
       },
     }))

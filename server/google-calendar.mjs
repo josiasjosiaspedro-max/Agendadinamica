@@ -160,7 +160,7 @@ export function googleCalendar(db,keyMaterial,helpers, env = process.env) {
       }
     }
     if(path!=='import') {
-      const localRows=db.prepare("SELECT * FROM records WHERE user_id=? AND deleted=0 AND json_extract(data,'$.kind')='event' ORDER BY updated_at DESC LIMIT 101").all(user.id)
+      const localRows=db.prepare("SELECT * FROM records WHERE user_id=? AND deleted=0 AND json_extract(data,'$.kind')='event' AND COALESCE(json_extract(data,'$.appointment'),0)=0 ORDER BY updated_at DESC LIMIT 101").all(user.id)
       if(localRows.length>100) totals.truncated=true
       for(const row of localRows.slice(0,100)) {
         const item=JSON.parse(row.data)
