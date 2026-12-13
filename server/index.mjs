@@ -9,6 +9,7 @@ import nodemailer from 'nodemailer'
 import { kinds } from '../src/domain.js'
 import { setUpPush, validSubscription } from './notifications.mjs'
 import { googleCalendar } from './google-calendar.mjs'
+import { readAttachment, writeAttachment } from './attachments.mjs'
 
 // Refuse unsafe production startup before creating the database or scheduling reminders.
 if (process.env.FLUYR_REQUIRE_PRODUCTION === '1') {
@@ -72,8 +73,8 @@ function flushUsage() {
 function dbBytes() {
   return (db.prepare('PRAGMA page_count').get().page_count-db.prepare('PRAGMA freelist_count').get().freelist_count)*db.prepare('PRAGMA page_size').get().page_size
 }
-function capacity() {
-  if (dbBytes() >= dbLimit) throw error('Limite de armazenamento atingido. Exporte seus dados ou libere espaço.',507)
+function capacity(additionalBytes = 0) {
+  if (dbBytes() + additionalBytes >= dbLimit) throw error('Limite de armazenamento atingido. Exporte seus dados ou libere espaço.',507)
 }
 function adminUsage() {
   const metrics=[
@@ -81,7 +82,7 @@ function adminUsage() {
     { name:'Requisições API hoje',used:todayUsage('requests'),limit:requestLimit,unit:'requisições' },
     { name:'E-mails reservados hoje',used:todayUsage('mail'),limit:mailer ? mailLimit : null,unit:'e-mails' },
     { name:'Operações de autenticação hoje',used:todayUsage('auth'),limit:null,unit:'operações' },
-    { name:'Anexos armazenados',used:db.prepare('SELECT COALESCE(SUM(length(data)),0) AS n FROM attachments').get().n,limit:null,unit:'bytes' },
+    { name:'Anexos armazenados',used:db.prepare('SELECT COALESCE(SUM(size),0) AS n FROM attachments').get().n,limit:null,unit:'bytes' },
   ]
   return { plan:'Servidor próprio · sem plano de cobrança integrado', cost:'R$ 0,00 em serviços contratados pelo aplicativo', metrics:metrics.map(row=>{
     const percent=row.limit ? Math.round(100*row.used/row.limit) : null
@@ -355,7 +356,7 @@ async function api(request,response,url,origin) {
   if (method === 'POST' && path === '/api/records') return json(response,transaction(() => mutate(user,request.change)))
   if (method === 'GET' && path === '/api/history') return json(response,{ rows:db.prepare('SELECT * FROM activity WHERE user_id=? ORDER BY id DESC LIMIT 200').all(user.id) })
   if (method === 'GET' && path === '/api/export') {
-    const files = db.prepare('SELECT a.* FROM attachments a JOIN records r ON a.record_id=r.id WHERE r.user_id=? AND r.deleted=0').all(user.id).map(a => ({ ...a,data:Buffer.from(a.data).toString('base64') }))
+    const files = db.prepare('SELECT a.* FROM attachments a JOIN records r ON a.record_id=r.id WHERE r.user_id=? AND r.deleted=0').all(user.id).map(a => ({ ...a,data:readAttachment(db,a).toString('base64') }))
     return json(response,{ account:userInfo(user),records:listRecords(user).filter(x => x.permission === 'owner' && !x.deleted),files,history:db.prepare('SELECT * FROM activity WHERE user_id=?').all(user.id) })
   }
   if (method === 'GET' && path === '/api/admin') {
@@ -378,7 +379,7 @@ async function api(request,response,url,origin) {
     const file = db.prepare('SELECT * FROM attachments WHERE id=?').get(path.split('/').pop())
     if (!file || !access(ownedRow(file.record_id),user)) throw error('Arquivo indisponível.',404)
     response.writeHead(200,{ 'Content-Type':'application/octet-stream','Content-Disposition':"attachment; filename*=UTF-8''"+encodeURIComponent(file.name),'Cache-Control':'private, no-store' })
-    return response.end(file.data)
+    return response.end(readAttachment(db,file))
   }
   if (method === 'GET' && path === '/api/shares') {
     const row = ownedRow(url.searchParams.get('record'))
@@ -455,11 +456,11 @@ async function api(request,response,url,origin) {
     if (!['owner','admin','edit'].includes(access(row,user))) throw error('Acesso restrito.',403)
     if (typeof value.data !== 'string' || typeof value.name !== 'string' || !value.name.trim() || value.name.length > 180) throw error('Arquivo inválido.')
     const file = Buffer.from(value.data,'base64')
-    capacity()
+    capacity(file.length)
     if (file.length === 0 || file.length > fileLimit) throw error('Selecione um arquivo de até '+fileLimit/1024/1024+' MB.')
-    const usage = db.prepare('SELECT COALESCE(SUM(length(a.data)),0) AS n FROM attachments a JOIN records r ON a.record_id=r.id WHERE r.user_id=?').get(row.user_id).n
+    const usage = db.prepare('SELECT COALESCE(SUM(a.size),0) AS n FROM attachments a JOIN records r ON a.record_id=r.id WHERE r.user_id=?').get(row.user_id).n
     if (usage + file.length > accountFileLimit) throw error('O limite de anexos desta conta é '+accountFileLimit/1024/1024+' MB.')
-    db.prepare('INSERT INTO attachments VALUES(?,?,?,?,?)').run(randomUUID(),row.id,value.name,String(value.type || '').slice(0,120),file)
+    transaction(() => writeAttachment(db,{ id:randomUUID(),record_id:row.id,name:value.name,type:String(value.type || '').slice(0,120) },file))
   } else if (path === '/api/remove-file') {
     const file = db.prepare('SELECT * FROM attachments WHERE id=?').get(String(value.id))
     if (!file || !['owner','admin','edit'].includes(access(ownedRow(file.record_id),user))) throw error('Acesso restrito.',403)
