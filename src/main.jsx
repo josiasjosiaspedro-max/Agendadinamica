@@ -85,13 +85,14 @@ function App() {
   },[settings.theme,settings.font])
   useEffect(()=>{
     const key=e=>{
+      if (!user || session.loading) return
       if (e.key==='Escape' && document.querySelector('.side-editor[open]') && matchMedia('(min-width: 1220px)').matches) { e.preventDefault();document.querySelector('.side-editor[open] button[aria-label=Fechar]')?.click();return }
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase()==='k') {e.preventDefault();setModal({kind:'search'});return}
       if (!document.querySelector('dialog[open]') && !e.ctrlKey && !e.metaKey && !e.altKey && !['INPUT','TEXTAREA','SELECT'].includes(e.target.tagName) && !e.target.isContentEditable && e.key.toLowerCase()==='n') {e.preventDefault();createMenu()}
     }
     window.addEventListener('keydown',key)
     return ()=>window.removeEventListener('keydown',key)
-  },[])
+  },[user?.id,session.loading])
   useEffect(()=>{
     if (!user) {setUnread(0);return}
     const load=()=>{if(document.visibilityState==='visible')api('notifications').then(x=>setUnread(x.rows.filter(row=>!row.read && row.due<=Date.now()).length)).catch(()=>{})}
@@ -99,13 +100,13 @@ function App() {
     return ()=>clearInterval(interval)
   },[user?.id])
   useEffect(()=>{
-    if (!deepLink) return
+    if (!user || session.loading || !deepLink) return
     const match=items.find(x=>x.id===deepLink)
     if (match) {open(match);setDeepLink(null);history.replaceState({},'',location.pathname)}
-  },[deepLink,records])
+  },[deepLink,records,user?.id,session.loading])
   useEffect(()=>{
     if (!invite || session.loading) return
-    if (!user) {auth();return}
+    if (!user) return
     api('accept-share',{token:invite}).then(()=>{notify('Convite aceito');workspace.sync()}).catch(err=>notify(err.message)).finally(()=>{setInvite(null);history.replaceState({},'',location.pathname)})
   },[invite,user?.id,session.loading])
   useEffect(()=>{if(settings.modules[view]===false || view==='admin' && session.user?.role!=='admin')setView('home')},[view,settings.modules,session.user?.role])
@@ -170,6 +171,8 @@ function App() {
     if (conflicts(candidate,items).length) {open(candidate);return}
     void submit(candidate,'one',item).catch(err=>notify(err.message))
   }
+  if (session.loading || (user && !workspace.ready)) return <main className="auth-screen"><div className="auth-card"><img src="/icon-192.png" alt="Fluyr+" width="76" height="76"/>{loading}</div></main>
+  if (!user) return <main className="auth-screen"><div className="auth-card"><img src="/icon-192.png" alt="Fluyr+" width="76" height="76"/><p className="auth-brand">Fluyr+</p><p className="muted-text">Organize seu tempo. Simplifique sua vida.</p><p className="auth-message">Entre ou crie sua conta gratuita para acessar sua agenda em qualquer dispositivo.</p>{!workspace.online && <p role="status" className="form-info">Conecte-se à internet para entrar ou criar uma conta.</p>}<Suspense fallback={loading}><AuthDialog required session={session} setAccount={workspace.setAccount} initial={modal?.kind==='auth' ? modal.mode : 'login'} token={modal?.token} close={close} notify={notify}/><details className="auth-privacy"><summary>Privacidade e proteção de dados</summary><PrivacyPage/></details></Suspense></div></main>
   let page
   const common={items,today:currentDay,date,setDate,settings,create,open,toggle,save,notify}
   if(view==='home') page=<Dashboard {...common} user={user} go={go}/>

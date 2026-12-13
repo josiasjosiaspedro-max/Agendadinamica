@@ -6,7 +6,7 @@ import { api } from './store.js'
 import { download } from './ics.js'
 import { ReminderPicker } from './records.jsx'
 
-export function AuthDialog({ session,setAccount,close,initial='login',token,notify }) {
+export function AuthDialog({ session,setAccount,close,initial='login',token,notify,required=false }) {
   const [mode,setMode] = useState(initial)
   const [name,setName] = useState('')
   const [email,setEmail] = useState('')
@@ -30,7 +30,7 @@ export function AuthDialog({ session,setAccount,close,initial='login',token,noti
     } catch (err) { setFeedback(err.message) }
     finally { setBusy(false) }
   }
-  return <Modal title={titles[mode]} close={close}><form className="stack" onSubmit={submit}>
+  const form=<form className="stack" onSubmit={submit}>
     {mode==='login' && <p className="muted-text">Use a mesma conta para acessar sua agenda em outros dispositivos.</p>}
     {mode==='register' && <label>Nome<input value={name} onChange={e=>setName(e.target.value)} autoComplete="name" required maxLength={100}/></label>}
     {!['verify','reset'].includes(mode) && <label>E-mail<input autoFocus type="email" value={email} onChange={e=>setEmail(e.target.value)} autoComplete="email" required/></label>}
@@ -39,7 +39,8 @@ export function AuthDialog({ session,setAccount,close,initial='login',token,noti
     <button className="new-primary full" disabled={busy}>{busy ? 'Aguarde…' : { login:'Entrar',register:'Criar conta',recovery:'Enviar link',resend:'Enviar confirmação',verify:'Confirmar meu e-mail',reset:'Salvar nova senha' }[mode]}</button>
     {session.google && ['login','register'].includes(mode) && <a className="button full" href="/api/google">Entrar com Google</a>}
     <div className="links">{mode==='login' ? <><button type="button" className="text-button" onClick={()=>{setMode('register');setFeedback('')}}>Criar conta</button>{session.mail && <><button type="button" className="text-button" onClick={()=>setMode('recovery')}>Esqueci minha senha</button><button type="button" className="text-button" onClick={()=>setMode('resend')}>Reenviar confirmação</button></>}</> : <button type="button" className="text-button" onClick={()=>{setMode('login');setFeedback('');setStatus('')}}>Voltar para entrar</button>}</div>
-  </form></Modal>
+  </form>
+  return required ? <section aria-labelledby="auth-title" className="auth-form"><h1 id="auth-title">{titles[mode]}</h1>{form}</section> : <Modal title={titles[mode]} close={close}>{form}</Modal>
 }
 export function Installation({ installer,install }) {
   return <div className="installation"><p><strong>iPhone e iPad</strong> No Safari, toque em Compartilhar, escolha “Adicionar à Tela de Início” e abra o Fluyr+ pelo ícone. Para avisos nessa modalidade, use iOS ou iPadOS 16.4 ou posterior e ative as notificações abaixo.</p><p><strong>Android e computadores</strong> No menu do navegador compatível, escolha “Instalar aplicativo” ou “Adicionar à tela inicial”.</p>{installer && <button className="button" onClick={install}><Download size={16}/> Instalar Fluyr+</button>}</div>
@@ -122,7 +123,7 @@ export function SettingsPage({ workspace,settings,change,auth,notify,installer,i
     {problem && <p role="alert" className="error">{problem}</p>}
     <div className="settings-grid">
     <section className="panel settings-card"><PanelTitle icon={UserRound} title="Conta e sincronização"/>
-      {user ? <><div className="account-summary"><strong>{user.name}</strong><span>{user.email}</span><small>{workspace.status}{workspace.queue>0 ? ' · '+workspace.queue+' alteração(ões) na fila' : ''}</small></div><div className="inline wrap"><button className="button" onClick={()=>workspace.sync()}><Cloud size={16}/> Sincronizar</button><button className="button" onClick={()=>run(workspace.migrateLocal,'Itens locais copiados para a conta')}>Importar itens locais</button><button className="button" onClick={()=>run(workspace.logout)}>Sair da conta</button></div></> : <><p>Entre para manter seus dados sincronizados. No modo local, seus itens ficam neste navegador.</p><button className="new-primary" onClick={()=>auth()}><LogIn size={16}/> Entrar ou criar conta</button></>}
+      {user ? <><div className="account-summary"><strong>{user.name}</strong><span>{user.email}</span><small>{workspace.status}{workspace.queue>0 ? ' · '+workspace.queue+' alteração(ões) na fila' : ''}</small></div><div className="inline wrap"><button className="button" onClick={()=>workspace.sync()}><Cloud size={16}/> Sincronizar</button><button className="button" onClick={()=>run(workspace.migrateLocal,'Itens locais copiados para a conta')}>Importar itens locais</button><button className="button" onClick={()=>run(workspace.logout)}>Sair da conta</button></div></> : <><p>Entre ou crie uma conta para acessar sua agenda e sincronizar seus dados.</p><button className="new-primary" onClick={()=>auth()}><LogIn size={16}/> Entrar ou criar conta</button></>}
       {workspace.conflicts.map(conflict=><div key={conflict.id} className="conflict"><strong>{conflict.data.title}</strong><p>{conflict.error || 'Este item teve uma alteração em outro dispositivo.'}</p>{conflict.server && <p>Versão atual: {conflict.server.deleted ? 'item excluído' : conflict.server.title+(conflict.server.date ? ' · '+formatDay(conflict.server.date) : '')}</p>}<div className="inline wrap"><button className="button" onClick={()=>workspace.resolveConflict(conflict,false)}>Manter versão do servidor</button><button className="button" onClick={()=>workspace.resolveConflict(conflict,true)}>{conflict.server ? 'Aplicar minha alteração' : 'Guardar como cópia'}</button></div></div>)}
     </section>
     <section className="panel settings-card"><PanelTitle icon={SunMoon} title="Aparência e calendário"/>

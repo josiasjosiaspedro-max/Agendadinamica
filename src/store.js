@@ -146,13 +146,17 @@ export function useWorkspace() {
       }
       setStatus('Sincronizado')
     } catch (err) {
-      if (key === scope.current) setStatus(err.status === 401 ? 'Sessão expirada' : err.status === 507 ? 'Armazenamento do servidor cheio' : 'Aguardando conexão')
+      if (key === scope.current) {
+        setStatus(err.status === 401 ? 'Sessão expirada' : err.status === 507 ? 'Armazenamento do servidor cheio' : 'Aguardando conexão')
+        if (err.status === 401) setAccount({ ...session,user:null })
+      }
     } finally {
       syncing.current = false
       if (syncAgain.current) { syncAgain.current = false; void sync() }
     }
   }
   async function save(item,deleted = false) {
+    if (!scopedUser.current || scope.current==='local') throw new Error('Entre na sua conta para salvar os dados.')
     if (!scope.current) throw new Error('Aguarde o carregamento dos dados.')
     const latest = current.current
     const id = item.id || crypto.randomUUID()
@@ -186,5 +190,5 @@ export function useWorkspace() {
     await write(session.user.id,empty())
     setAccount({ ...session,user:null })
   }
-  return { session,setAccount,scopeId,status:online ? status : 'Offline',online,issue,queue:snapshot.queue.length,records:snapshot.records.filter(x => !x.deleted),conflicts:snapshot.conflicts,save,sync,logout,deleteLocalAccount,resolveConflict,migrateLocal }
+  return { session,setAccount,scopeId,ready:scope.current===scopeId,status:online ? status : 'Offline',online,issue,queue:snapshot.queue.length,records:snapshot.records.filter(x => !x.deleted),conflicts:snapshot.conflicts,save,sync,logout,deleteLocalAccount,resolveConflict,migrateLocal }
 }

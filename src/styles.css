@@ -324,3 +324,17 @@ details[open]>:not(summary) { margin-top:8px }
   body:has(.side-editor[open]) .dashboard-grid { display:flex;flex-direction:column }
   body:has(.side-editor[open]) .dashboard-rail { display:grid;grid-template-columns:repeat(2,minmax(0,1fr)) }
 }
+
+/* Required account entry, responsive and safe-area aware. */
+.auth-screen { min-height:100dvh;display:grid;place-items:center;padding:max(24px,env(safe-area-inset-top)) 16px max(24px,env(safe-area-inset-bottom));background:radial-gradient(ellipse at top left,#a9efd033,transparent 55%),var(--bg) }
+.auth-card { width:min(100%,430px);padding:28px;background:var(--surface);border:1px solid var(--border);border-radius:20px;box-shadow:var(--shadow);display:grid;gap:12px;min-width:0 }
+.auth-card>img { border-radius:19px;justify-self:center }
+.auth-brand { margin:0;font-family:'Manrope Variable',sans-serif;font-weight:850;font-size:30px;text-align:center;letter-spacing:-1px }
+.auth-card>p { text-align:center;margin:0 }
+.auth-message { font-size:.9rem;line-height:1.5 }
+.auth-form h1 { font-size:1.4rem;margin:8px 0 12px }
+.auth-form input { font-size:16px }
+.auth-form .links { justify-content:center;gap:10px }
+.auth-form .new-primary { min-height:46px }
+.auth-privacy { margin-top:8px;font-size:.8rem;overflow-wrap:anywhere }
+@media(max-width:420px){.auth-card{padding:20px}}
