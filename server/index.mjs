@@ -10,6 +10,16 @@ import { kinds } from '../src/domain.js'
 import { setUpPush, validSubscription } from './notifications.mjs'
 import { googleCalendar } from './google-calendar.mjs'
 
+// Refuse unsafe production startup before creating the database or scheduling reminders.
+if (process.env.FLUYR_REQUIRE_PRODUCTION === '1') {
+  const required = ['PUBLIC_ORIGIN','DATA_DIR','SMTP_URL','MAIL_FROM','VAPID_SUBJECT']
+  const missing = required.filter(key => !process.env[key]?.trim())
+  if (missing.length) throw new Error('Configuração de produção incompleta: '+missing.join(', '))
+  const publicOrigin = new URL(process.env.PUBLIC_ORIGIN)
+  if (publicOrigin.protocol !== 'https:' || publicOrigin.origin !== process.env.PUBLIC_ORIGIN) {
+    throw new Error('PUBLIC_ORIGIN deve ser uma origem HTTPS pública, sem caminho ou barra final.')
+  }
+}
 const port = Number(process.env.PORT || 3000)
 const directory = resolve(process.env.DATA_DIR || 'data')
 mkdirSync(directory,{ recursive:true,mode:0o700 })
@@ -469,6 +479,11 @@ const server = createServer(async (request,response) => {
   try {
     const origin = originOf(request)
     const url = new URL(request.url,origin)
+    if (url.pathname === '/healthz' && request.method === 'GET') {
+      // No credentials, account information or internal configuration are exposed.
+      db.prepare('SELECT 1 AS ok').get()
+      return json(response,{ status:'ok' })
+    }
     if (url.pathname.startsWith('/api/')) {
       count('requests')
       if (request.method === 'POST' && url.pathname === '/api/records') request.change = await body(request,75000)
