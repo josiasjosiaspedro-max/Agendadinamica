@@ -8,7 +8,7 @@ permissions:
   contents: read
 jobs:
   inspect:
-    if: github.event_name == 'workflow_dispatch' || github.event.head_commit.message == 'Fluyr diagnostico de envio autorizado v3'
+    if: github.event_name == 'workflow_dispatch' || github.event.head_commit.message == 'Fluyr diagnostico de envio autorizado v4'
     runs-on: ubuntu-latest
     timeout-minutes: 3
     environment: fluyr-production
