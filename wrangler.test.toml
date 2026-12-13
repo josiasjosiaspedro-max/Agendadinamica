@@ -1,0 +1,37 @@
+name = "fluyr-local-test-only"
+main = "tests/cloudflare/fixture-worker.mjs"
+compatibility_date = "2026-12-12"
+compatibility_flags = ["nodejs_compat"]
+workers_dev = false
+
+[assets]
+directory = "./dist"
+binding = "ASSETS"
+not_found_handling = "single-page-application"
+run_worker_first = true
+
+[[durable_objects.bindings]]
+name = "FLUYR"
+class_name = "TestDatabase"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["TestDatabase"]
+
+[[rules]]
+type = "Text"
+globs = ["**/*.sql"]
+fallthrough = true
+
+[triggers]
+crons = ["* * * * *"]
+
+[vars]
+MAX_DB_MB = "256"
+MAX_DAILY_EMAILS = "290"
+DAILY_REQUEST_TARGET = "90000"
+
+PUBLIC_ORIGIN = "https://fluyr.example.test"
+BREVO_API_KEY = "local-fixture-not-a-real-key"
+MAIL_FROM = "Fluyr+ <fixture@example.test>"
+VAPID_SUBJECT = "mailto:fixture@example.test"

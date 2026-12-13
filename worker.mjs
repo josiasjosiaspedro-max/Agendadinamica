@@ -35,11 +35,12 @@ export class FluyrDatabase extends DurableObject {
       }
       this.push=setUpPush(db,vapid,env.VAPID_SUBJECT)
       this.app=createApplication({db,transaction:db.transaction,dbBytes:db.dbBytes,vapid,push:this.push,
-        mailer:brevoMailer(env.BREVO_API_KEY,env.MAIL_FROM),env,
+        mailer:this.createMailer(env),env,
         serveStatic:()=>{throw Object.assign(Error('Arquivo indisponível.'),{status:404})}
       })
     })
   }
+  createMailer(env){return brevoMailer(env.BREVO_API_KEY,env.MAIL_FROM)}
   async fetch(request){
     await this.ready
     if(!privateRoutes(new URL(request.url).pathname))return new Response(null,{status:404})

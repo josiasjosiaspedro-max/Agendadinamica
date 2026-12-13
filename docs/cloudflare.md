@@ -10,7 +10,8 @@ Este alvo usa Workers Static Assets e um Durable Object SQLite, não D1. O servi
 npm ci
 npm run build
 npm test
-npx --yes wrangler@4 deploy --dry-run --outdir .wrangler-dry-run
+npx --yes wrangler@4.145.0 deploy --dry-run --outdir .wrangler-dry-run
+node tests/cloudflare-smoke.mjs
 ```
 
 No plano gratuito, conferir limites de requisições, duração e linhas SQL lidas/escritas. O painel interno não substitui os contadores do provedor. Não autorizar upgrades. O uso de um objeto único limita escala; não anunciar suporte ilimitado.
@@ -25,3 +26,5 @@ No plano gratuito, conferir limites de requisições, duração e linhas SQL lid
 - Usar o endereço workers.dev atribuído após uma implantação efetiva. Não tratar o nome do Worker como URL verificada.
 
 A compatibilidade do web-push, das operações SQLite e do runtime Cloudflare precisa ser verificada antes da abertura ao público. A versão experimental não configura serviços externos.
+
+O teste local usa a configuração wrangler.test.toml e um remetente fictício, sem chamar Brevo. Verifica o runtime Workers, SQLite persistente após reinício, login, isolamento, sincronização, anexos e a fila de lembretes. Não é um teste de entrega push no aparelho. Nunca publique o fixture de teste.

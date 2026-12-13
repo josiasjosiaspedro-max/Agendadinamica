@@ -19,3 +19,20 @@ jobs:
       - run: npm test
       - run: npx playwright install --with-deps chromium
       - run: npm run test:browser
+  cloudflare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - name: Build Worker without publishing
+        run: npx --yes wrangler@4.145.0 deploy --dry-run --outdir .wrangler-dry-run
+        env:
+          WRANGLER_SEND_METRICS: "false"
+      - name: Exercise real local Workers runtime
+        run: node tests/cloudflare-smoke.mjs

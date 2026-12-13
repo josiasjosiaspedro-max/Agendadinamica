@@ -6,3 +6,7 @@ data/
 !.env.example
 test-results/
 playwright-report/
+
+.wrangler/
+.wrangler-dry-run/
+.dev.vars*
