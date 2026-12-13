@@ -7,6 +7,7 @@ import { promisify } from 'node:util'
 import * as webpush from 'web-push'
 import nodemailer from 'nodemailer'
 import { brevoMailer } from './mail.mjs'
+import { createNodeDatabase } from './database.mjs'
 import { kinds } from '../src/domain.js'
 import { setUpPush, validSubscription } from './notifications.mjs'
 import { googleCalendar } from './google-calendar.mjs'
@@ -34,6 +35,8 @@ for (const name of readdirSync(migrationDirectory).filter(name=>/^\d+_.+\.sql$/.
   if (version <= db.prepare('PRAGMA user_version').get().user_version) continue
   db.exec('BEGIN; ' + readFileSync(new URL(name,migrationDirectory),'utf8') + '; PRAGMA user_version='+version+'; COMMIT;')
 }
+const database = createNodeDatabase(db)
+const { transaction, dbBytes } = database
 const vapidPath = resolve(directory,'vapid.json')
 let vapid
 try { vapid = JSON.parse(readFileSync(vapidPath,'utf8')) }
@@ -72,9 +75,6 @@ function flushUsage() {
   for (const [key,total] of pendingUsage) { const [day,metric]=key.split(':');usage.run(day,metric,total) }
   pendingUsage.clear()
 }
-function dbBytes() {
-  return (db.prepare('PRAGMA page_count').get().page_count-db.prepare('PRAGMA freelist_count').get().freelist_count)*db.prepare('PRAGMA page_size').get().page_size
-}
 function capacity(additionalBytes = 0) {
   if (dbBytes() + additionalBytes >= dbLimit) throw error('Limite de armazenamento atingido. Exporte seus dados ou libere espaço.',507)
 }
@@ -96,11 +96,6 @@ function limit(key,max,interval) {
   let entry = rates.get(key)
   if (!entry || entry.until <= now) { entry = { count:0,until:now+interval }; rates.set(key,entry) }
   if (++entry.count > max) throw error('Muitas tentativas. Aguarde alguns minutos.',429)
-}
-function transaction(callback) {
-  db.exec('BEGIN IMMEDIATE')
-  try { const result = callback(); db.exec('COMMIT'); return result }
-  catch (err) { db.exec('ROLLBACK'); throw err }
 }
 async function passwordHash(password,salt = randomBytes(16).toString('hex')) {
   return salt + ':' + (await scrypt(password,salt,64)).toString('hex')
