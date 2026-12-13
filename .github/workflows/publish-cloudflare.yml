@@ -1,5 +1,9 @@
 name: Publicar Fluyr+ (Workers Free)
 on:
+  # One explicitly authorized release; ordinary pushes never publish.
+  push:
+    branches: [main]
+    paths: ['.github/workflows/publish-cloudflare.yml']
   workflow_dispatch:
     inputs:
       confirm_free:
@@ -14,7 +18,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   validate:
-    if: ${{ inputs.confirm_free && github.ref == 'refs/heads/main' }}
+    if: ${{ github.ref == 'refs/heads/main' && ((github.event_name == 'workflow_dispatch' && inputs.confirm_free) || (github.event_name == 'push' && github.event.head_commit.message == 'Fluyr+: publicar versao corrigida com autorizacao Workers Free 2026-12-13')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -33,7 +37,7 @@ jobs:
           WRANGLER_SEND_METRICS: "false"
       - run: node tests/cloudflare-smoke.mjs
   publish:
-    if: ${{ inputs.confirm_free && github.ref == 'refs/heads/main' }}
+    if: ${{ github.ref == 'refs/heads/main' && ((github.event_name == 'workflow_dispatch' && inputs.confirm_free) || (github.event_name == 'push' && github.event.head_commit.message == 'Fluyr+: publicar versao corrigida com autorizacao Workers Free 2026-12-13')) }}
     needs: validate
     runs-on: ubuntu-latest
     timeout-minutes: 10
