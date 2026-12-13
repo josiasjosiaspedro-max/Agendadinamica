@@ -34,6 +34,9 @@ test('API integra SMTP, sessões, isolamento, concorrência, compartilhamento e 
     rmSync(path,{recursive:true,force:true})
   })
   await Promise.race([once(child.stdout,'data'),once(child,'exit').then(()=>{throw new Error('Servidor de testes falhou ao iniciar')})])
+  const health=await fetch(origin+'/healthz')
+  assert.equal(health.status,200)
+  assert.deepEqual(await health.json(),{status:'ok'})
   function client() {
     let cookie=''
     return async (resource,body,expected=200,headers={})=>{
