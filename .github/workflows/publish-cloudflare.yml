@@ -1,0 +1,83 @@
+name: Publicar Fluyr+ (Workers Free)
+on:
+  workflow_dispatch:
+    inputs:
+      confirm_free:
+        description: "Confirme no painel que Workers Free está ativo, sem upgrade ou cobrança"
+        type: boolean
+        required: true
+        default: false
+permissions:
+  contents: read
+concurrency:
+  group: fluyr-production
+  cancel-in-progress: false
+jobs:
+  validate:
+    if: ${{ inputs.confirm_free && github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: npm test
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:browser
+      - run: npx --yes wrangler@4.145.0 deploy --dry-run --outdir .wrangler-dry-run
+        env:
+          WRANGLER_SEND_METRICS: "false"
+      - run: node tests/cloudflare-smoke.mjs
+  publish:
+    if: ${{ inputs.confirm_free && github.ref == 'refs/heads/main' }}
+    needs: validate
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: fluyr-production
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - name: Publicar com credenciais protegidas
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          BREVO_API_KEY: ${{ secrets.BREVO_API_KEY }}
+          PUBLIC_ORIGIN: ${{ vars.PUBLIC_ORIGIN }}
+          MAIL_FROM: ${{ vars.MAIL_FROM }}
+          VAPID_SUBJECT: ${{ vars.VAPID_SUBJECT }}
+          WRANGLER_SEND_METRICS: "false"
+        run: bash scripts/publish-cloudflare.sh
+      - name: Confirmar disponibilidade HTTPS
+        env:
+          PUBLIC_ORIGIN: ${{ vars.PUBLIC_ORIGIN }}
+        run: |
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict'
+          import {setTimeout as wait} from 'node:timers/promises'
+          let ready=false
+          for(let i=0;i<10;i++){
+            try {
+              const r=await fetch(process.env.PUBLIC_ORIGIN+'/healthz',{signal:AbortSignal.timeout(5000)})
+              if(r.ok && (await r.json()).status==='ok'){ready=true;break}
+            } catch {}
+            await wait(3000)
+          }
+          assert.ok(ready,'A publicação ainda não passou na verificação de saúde')
+          const manifest=await fetch(process.env.PUBLIC_ORIGIN+'/manifest.webmanifest')
+          assert.equal(manifest.status,200)
+          assert.equal((await manifest.json()).short_name,'Fluyr+')
+          const session=await fetch(process.env.PUBLIC_ORIGIN+'/api/session')
+          assert.equal(session.status,200)
+          assert.equal((await session.json()).mail,true)
+          assert.equal((await fetch(process.env.PUBLIC_ORIGIN+'/sw.js')).status,200)
+          console.log('URL verificada: '+process.env.PUBLIC_ORIGIN)
+          JS

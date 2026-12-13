@@ -28,3 +28,11 @@ No plano gratuito, conferir limites de requisições, duração e linhas SQL lid
 A compatibilidade do web-push, das operações SQLite e do runtime Cloudflare precisa ser verificada antes da abertura ao público. A versão experimental não configura serviços externos.
 
 O teste local usa a configuração wrangler.test.toml e um remetente fictício, sem chamar Brevo. Verifica o runtime Workers, SQLite persistente após reinício, login, isolamento, sincronização, anexos e a fila de lembretes. Não é um teste de entrega push no aparelho. Nunca publique o fixture de teste.
+
+## Publicação assistida via GitHub Actions
+
+O fluxo **Publicar Fluyr+ (Workers Free)** é manual, exclusivo da branch main e não é acionado por commits. Antes de executá-lo, confirme no painel da Cloudflare que o plano Workers Free está ativo e que o nome fluyr-plus não pertence a outro projeto. O fluxo não verifica independentemente a situação do faturamento da conta e não muda planos.
+
+Crie o ambiente fluyr-production em Settings > Environments do repositório. Cadastre nele os segredos CLOUDFLARE_API_TOKEN (restrito à conta e às permissões necessárias de implantação), CLOUDFLARE_ACCOUNT_ID e BREVO_API_KEY. Cadastre as variáveis PUBLIC_ORIGIN (https://fluyr-plus.<subdomínio-da-conta>.workers.dev), MAIL_FROM e VAPID_SUBJECT. Não publique chaves em commits, issues, comentários ou mensagens. Confirme que o subdomínio e o remetente existem e que o Brevo permanece no plano gratuito. A origem deve ser o endereço real da conta, não um exemplo.
+
+Em Actions, abra Publicar Fluyr+ (Workers Free), clique Run workflow, marque a confirmação do plano gratuito e execute. O fluxo exige todos os testes locais, compila a versão oficial e verifica a disponibilidade HTTPS após publicar. A verificação não substitui testes físicos de entrega de e-mail e push. Se falhar, consulte o log antes de repetir. Não habilite serviços pagos para corrigir falhas. Não publique o ambiente de teste.
