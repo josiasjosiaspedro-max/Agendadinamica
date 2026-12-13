@@ -8,7 +8,9 @@ export function brevoMailer(key, from, request=(url,options)=>globalThis.fetch(u
     async sendMail(message) {
       let result
       try { result = await request('https://api.brevo.com/v3/smtp/email',{
-        method:'POST',redirect:'error',signal:AbortSignal.timeout(12000),
+        // Manual redirects are supported on the pinned Workers compatibility date.
+        // Never follow a redirect carrying the secret API key.
+        method:'POST',redirect:'manual',signal:AbortSignal.timeout(12000),
         headers:{'api-key':String(key).trim(),'content-type':'application/json',accept:'application/json'},
         body:JSON.stringify({sender,to:[{email:message.to}],subject:message.subject,htmlContent:message.html,textContent:message.text})
       }) } catch (cause) {

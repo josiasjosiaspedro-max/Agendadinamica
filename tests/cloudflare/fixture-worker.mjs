@@ -1,12 +1,17 @@
 // LOCAL TEST ONLY. Never deploy this entrypoint. It cannot send real email.
 import production,{FluyrDatabase} from '../../worker.mjs'
+import {brevoMailer} from '../../server/mail.mjs'
 
 export class TestDatabase extends FluyrDatabase {
   createMailer(){
-    return {sendMail:async message=>{
-      await this.ctx.storage.put('fixture-mail:'+message.to,message.text)
-      return {messageId:'local-fixture'}
-    }}
+    return brevoMailer(this.env.BREVO_API_KEY,this.env.MAIL_FROM,async(url,options)=>{
+      // Exercise real request construction in the actual Workers runtime without external I/O.
+      const request=new Request(url,options)
+      if(request.redirect!=='manual'||request.method!=='POST'||request.url!=='https://api.brevo.com/v3/smtp/email')throw Error('Transporte incompatível')
+      const payload=await request.json()
+      await this.ctx.storage.put('fixture-mail:'+payload.to[0].email,payload.textContent)
+      return Response.json({messageId:'local-fixture'},{status:201})
+    })
   }
   async readFixtureMail(email){
     await this.ready
