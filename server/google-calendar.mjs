@@ -28,7 +28,7 @@ export function packGoogleEvent(item) {
   return { summary:item.title,description:item.description || '',location:item.location || '',start,end,recurrence }
 }
 
-export function googleCalendar(db,keyMaterial,helpers) {
+export function googleCalendar(db,keyMaterial,helpers, env = process.env) {
   const { cookie,cookieValue,redirect,json,transaction,mutate,limit }=helpers
   const key=createHash('sha256').update('fluyr-google-calendar:'+keyMaterial).digest()
   function encrypt(value) {
@@ -54,7 +54,7 @@ export function googleCalendar(db,keyMaterial,helpers) {
   async function token(params) {
     const response=await fetch('https://oauth2.googleapis.com/token',{
       method:'POST',signal:AbortSignal.timeout(10000),body:new URLSearchParams({
-        client_id:process.env.GOOGLE_CLIENT_ID,client_secret:process.env.GOOGLE_CLIENT_SECRET,...params,
+        client_id:env.GOOGLE_CLIENT_ID,client_secret:env.GOOGLE_CLIENT_SECRET,...params,
       }),
     })
     if(!response.ok) throw fail('A autorização do Google precisa ser renovada.',409)
@@ -89,14 +89,14 @@ export function googleCalendar(db,keyMaterial,helpers) {
   }
   return async function route(request,response,url,origin,user,value) {
     const path=url.pathname.slice('/api/google-calendar/'.length)
-    if(!process.env.GOOGLE_CLIENT_ID || !process.env.GOOGLE_CLIENT_SECRET) throw fail('Integração com o Google Agenda ainda não configurada.',503)
+    if(!env.GOOGLE_CLIENT_ID || !env.GOOGLE_CLIENT_SECRET) throw fail('Integração com o Google Agenda ainda não configurada.',503)
     if(path==='status' && request.method==='GET') return json(response,{connected:Boolean(credentials.get(user.id))})
     if(path==='connect' && request.method==='GET') {
       const state=randomBytes(24).toString('base64url')
       const verifier=randomBytes(32).toString('base64url')
       cookie(response,'fluyr_cal',state+'.'+verifier+'.'+user.id,600,origin)
       const query=new URLSearchParams({
-        client_id:process.env.GOOGLE_CLIENT_ID,redirect_uri:origin+'/api/google-calendar/callback',response_type:'code',
+        client_id:env.GOOGLE_CLIENT_ID,redirect_uri:origin+'/api/google-calendar/callback',response_type:'code',
         scope:'https://www.googleapis.com/auth/calendar.events https://www.googleapis.com/auth/calendar.calendarlist.readonly',
         state,code_challenge:createHash('sha256').update(verifier).digest('base64url'),code_challenge_method:'S256',
         access_type:'offline',prompt:'consent',
