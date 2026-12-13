@@ -19,7 +19,7 @@ concurrency:
 jobs:
   validate:
     if: >-
-      ${{ github.ref == 'refs/heads/main' && ((github.event_name == 'workflow_dispatch' && inputs.confirm_free) || (github.event_name == 'push' && github.event.head_commit.message == 'Fluyr release autorizado Workers Free 2026-12-13 conta obrigatoria')) }}
+      ${{ github.ref == 'refs/heads/main' && ((github.event_name == 'workflow_dispatch' && inputs.confirm_free) || (github.event_name == 'push' && github.event.head_commit.message == 'Fluyr release autorizado Workers Free 2026-12-13 correção transporte email')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -39,7 +39,7 @@ jobs:
       - run: node tests/cloudflare-smoke.mjs
   publish:
     if: >-
-      ${{ github.ref == 'refs/heads/main' && ((github.event_name == 'workflow_dispatch' && inputs.confirm_free) || (github.event_name == 'push' && github.event.head_commit.message == 'Fluyr release autorizado Workers Free 2026-12-13 conta obrigatoria')) }}
+      ${{ github.ref == 'refs/heads/main' && ((github.event_name == 'workflow_dispatch' && inputs.confirm_free) || (github.event_name == 'push' && github.event.head_commit.message == 'Fluyr release autorizado Workers Free 2026-12-13 correção transporte email')) }}
     needs: validate
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -67,6 +67,7 @@ jobs:
       - name: Confirmar disponibilidade HTTPS
         env:
           PUBLIC_ORIGIN: ${{ vars.PUBLIC_ORIGIN }}
+          MAIL_FROM: ${{ vars.MAIL_FROM }}
         run: |
           node --input-type=module <<'JS'
           import assert from 'node:assert/strict'
@@ -99,4 +100,10 @@ jobs:
             console.log('Icone verificado: '+path)
           }
           console.log('URL verificada: '+origin)
+          const email=(process.env.MAIL_FROM.match(/<([^>]+)>/)?.[1]||process.env.MAIL_FROM).trim()
+          const resend=await fetch(origin+'/api/resend',{method:'POST',headers:{origin,'content-type':'application/json'},body:JSON.stringify({email}),signal:AbortSignal.timeout(25000)})
+          const outcome=await resend.json()
+          console.log('Reenvio oficial HTTP '+resend.status+'; retorno ok: '+Boolean(outcome.ok)+'; erro: '+(outcome.error||'nenhum'))
+          assert.equal(resend.status,200)
+          assert.equal(outcome.ok,true)
           JS

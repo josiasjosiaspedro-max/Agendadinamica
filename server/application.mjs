@@ -104,12 +104,17 @@ async function sendAuth(user,kind,origin) {
   usage.run(utcDay(),'mail',1)
   const confirmation = kind === 'verify'
   const heading = confirmation ? 'Confirme seu e-mail' : 'Redefina sua senha'
-  const url = origin + '/?' + kind + '=' + issue(user,kind,confirmation ? 86400000 : 1800000)
-  await mailer.sendMail({
+  const authorization = issue(user,kind,confirmation ? 86400000 : 1800000)
+  const url = origin + '/?' + kind + '=' + authorization
+  try { await mailer.sendMail({
     from:env.MAIL_FROM, to:user.email, subject:`Fluyr+ — ${heading}`,
     text:`${heading} no Fluyr+: ${url}`,
     html:`<div lang="pt-BR" style="font-family:Arial;color:#161d38"><h1>Fluyr+</h1><h2>${heading}</h2><p><a style="color:#176348" href="${url}">${heading}</a></p><p>Ignore esta mensagem se você não solicitou esta ação.</p></div>`,
-  })
+  }) } catch (cause) {
+    db.prepare('DELETE FROM auth_tokens WHERE token=?').run(digest(authorization))
+    if (cause.status === 503) throw cause
+    throw error('Não foi possível enviar o e-mail. Use Reenviar confirmação ou tente novamente em instantes.',503)
+  }
 }
 function access(row,user) {
   if (!row || row.deleted) return null
