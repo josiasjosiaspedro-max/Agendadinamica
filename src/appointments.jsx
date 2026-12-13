@@ -50,7 +50,7 @@ export default function AppointmentsPage(props) {
     <section className="panel appointments-panel">
       <PanelTitle icon={CalendarDays} title="Agendar atendimentos"/>
       <form className="stack" onSubmit={schedule}>
-        <div className="form-grid"><label>Data<input type="date" required value={date} onChange={e=>e.target.value && setDate(e.target.value)} disabled={busy}/></label><label>Horário de início<input type="time" required value={start} onChange={e=>setStart(e.target.value)} disabled={busy}/></label><label>Tempo de sessão (minutos)<input type="number" min="1" max="720" step="1" required value={duration} onChange={e=>setDuration(e.target.value)} disabled={busy}/></label></div>
+        <div className="form-grid appointment-fields"><label>Data<input type="date" required value={date} onChange={e=>e.target.value && setDate(e.target.value)} disabled={busy}/></label><label>Horário de início<input type="time" required value={start} onChange={e=>setStart(e.target.value)} disabled={busy}/></label><label>Tempo de sessão (minutos)<input type="number" min="1" max="720" step="1" required value={duration} onChange={e=>setDuration(e.target.value)} disabled={busy}/></label></div>
         <label>Lista de pessoas<textarea rows="7" value={names} onChange={e=>setNames(e.target.value)} placeholder={'Uma pessoa por linha\nPessoa 1\nPessoa 2\nPessoa 3'} disabled={busy} maxLength={20000}/></label>
         <label className="button file-label appointment-import"><Upload size={16}/> Importar lista (.txt ou .csv)<input type="file" accept=".txt,.csv,text/plain,text/csv" onChange={importFile} disabled={busy}/></label>
         <small>Use apenas o nome ou identificador necessário, sem informações clínicas. Os dados ficam vinculados à sua conta.</small>

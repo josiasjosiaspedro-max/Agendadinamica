@@ -100,7 +100,7 @@ export function TimelineRow({ item,open,category }) {
   </div>
 }
 export function TaskRow({ item,open,toggle,today }) {
-  const done = item.status==='done'
+  const done = item.status==='done' || Boolean(item.checks?.includes(item.occurrence || item.date || today))
   return <div className={'task-row '+(done ? 'done' : '')}>
     <button className="task-check" aria-label={done ? 'Reabrir '+item.title : 'Concluir '+item.title} aria-pressed={done} onClick={() => toggle(item)} disabled={item.permission==='view'}>{done && <Check size={14}/>}</button>
     <button className="task-name" onClick={() => open(item)}><strong>{item.title}</strong>{item.date && <small>{item.date===today ? 'Hoje' : formatDay(item.date,{day:'numeric',month:'short'})}</small>}</button>

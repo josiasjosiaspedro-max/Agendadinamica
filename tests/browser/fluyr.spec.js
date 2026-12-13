@@ -140,3 +140,51 @@ test('Atendimentos calcula horários, salva em lote e exibe na agenda',async({pa
   await page.getByRole('button',{name:'Meu dia',exact:true}).click()
   await expect(page.getByText('Pessoa Fictícia A',{exact:true})).toBeVisible()
 })
+
+test('conclusão da tarefa recorrente aparece marcada no Meu dia e persiste ao reabrir',async({page})=>{
+  await page.setViewportSize({width:390,height:844})
+  await page.goto('/')
+  await authenticate(page,'register','recorrente-check-'+Date.now()+'@example.test')
+  await page.getByRole('button',{name:'Adicionar tarefa',exact:true}).click()
+  await page.getByLabel('Título',{exact:true}).fill('Rotina de teste')
+  await page.getByText('Opções adicionais',{exact:true}).click()
+  await page.getByLabel('Recorrência',{exact:true}).selectOption('daily')
+  await page.getByRole('button',{name:'Salvar',exact:true}).click()
+  const complete=page.getByRole('button',{name:'Concluir Rotina de teste',exact:true})
+  const reopen=page.getByRole('button',{name:'Reabrir Rotina de teste',exact:true})
+  await expect(complete).toHaveAttribute('aria-pressed','false')
+  await complete.click()
+  await expect(reopen).toHaveAttribute('aria-pressed','true')
+  await expect(page.locator('.task-row.done').filter({hasText:'Rotina de teste'})).toBeVisible()
+  await expect(page.locator('.progress-card strong')).toHaveText('1 de 1')
+  await page.reload()
+  await expect(reopen).toHaveAttribute('aria-pressed','true')
+  await reopen.click()
+  await expect(complete).toHaveAttribute('aria-pressed','false')
+  await expect(page.locator('.progress-card strong')).toHaveText('0 de 1')
+})
+test('campos de data, horário e duração não se sobrepõem no formulário de atendimentos',async({page})=>{
+  await page.goto('/')
+  await authenticate(page,'register','layout-atendimento-'+Date.now()+'@example.test')
+  await page.goto('/?view=finance')
+  await expect(page.getByRole('heading',{name:'Atendimentos',exact:true})).toBeVisible()
+  for(const width of [320,375,390,430,768,1280]){
+    await page.setViewportSize({width,height:900})
+    const bounds=await page.locator('.appointment-fields').evaluate(grid=>{
+      const box=grid.getBoundingClientRect()
+      return {left:box.left,right:box.right,fields:[...grid.querySelectorAll('input')].map(input=>{
+        const r=input.getBoundingClientRect()
+        return {left:r.left,right:r.right,top:r.top,bottom:r.bottom}
+      })}
+    })
+    for(const field of bounds.fields){
+      expect(field.left).toBeGreaterThanOrEqual(bounds.left-.5)
+      expect(field.right).toBeLessThanOrEqual(bounds.right+.5)
+    }
+    for(let i=0;i<bounds.fields.length;i++) for(let j=i+1;j<bounds.fields.length;j++){
+      const a=bounds.fields[i],b=bounds.fields[j]
+      expect(Math.min(a.right,b.right)-Math.max(a.left,b.left)>1 && Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top)>1).toBe(false)
+    }
+    await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
+  }
+})
