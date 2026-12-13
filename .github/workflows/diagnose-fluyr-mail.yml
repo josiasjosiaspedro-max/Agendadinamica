@@ -8,34 +8,24 @@ permissions:
   contents: read
 jobs:
   inspect:
-    if: github.event_name == 'workflow_dispatch' || github.event.head_commit.message == 'Fluyr diagnostico de envio autorizado v4'
+    if: github.event_name == 'workflow_dispatch' || github.event.head_commit.message == 'Fluyr diagnostico cadastro oficial v5'
     runs-on: ubuntu-latest
     timeout-minutes: 3
     environment: fluyr-production
     steps:
-      - name: Testar API e envio de uma mensagem de diagnostico
+      - name: Teste real de reenvio pela Cloudflare sem alterar conta
         env:
-          BREVO_API_KEY: ${{ secrets.BREVO_API_KEY }}
+          PUBLIC_ORIGIN: ${{ vars.PUBLIC_ORIGIN }}
           MAIL_FROM: ${{ vars.MAIL_FROM }}
         run: |
           node --input-type=module <<'JS'
-          const raw=process.env.BREVO_API_KEY||''
-          const key=raw.trim()
-          console.log('Chave presente: '+Boolean(key)+'; espacos externos: '+(raw!==key)+'; prefixo API: '+key.startsWith('xkeysib-')+'; prefixo SMTP: '+key.startsWith('xsmtpsib-'))
+          const origin=new URL(process.env.PUBLIC_ORIGIN).origin
           const email=(process.env.MAIL_FROM.match(/<([^>]+)>/)?.[1]||process.env.MAIL_FROM).trim()
-          const headers={'api-key':key,accept:'application/json','content-type':'application/json'}
-          async function call(path,body){
-            const r=await fetch('https://api.brevo.com/v3/'+path,{headers,signal:AbortSignal.timeout(15000),...(body?{method:'POST',body:JSON.stringify(body)}:{})})
-            const d=await r.json().catch(()=>({}))
-            const msg=String(d.message||'').toLowerCase()
-            const reason=/ip address|ip is|ip not|unauthori[sz]ed ip|unrecognized ip|unknown ip|whitelist/.test(msg)?'IP nao autorizado':/key not found|invalid api key|invalid key|api key is not valid|invalid authentication/.test(msg)?'chave invalida':/permission|scope|not allowed|forbidden/.test(msg)?'permissao insuficiente':/sender|domain|remetente/.test(msg)?'remetente ou dominio':/credit|quota|limit/.test(msg)?'limite ou credito':/account.*(suspend|block|activat|review)/.test(msg)?'conta bloqueada ou pendente':'nao classificado'
-            console.log(path+' HTTP '+r.status+'; categoria: '+reason+'; codigo: '+(typeof d.code==='string'&&/^[a-zA-Z_]{1,40}$/.test(d.code)?d.code:'nenhum'))
-            return {ok:r.ok,d}
+          for(const p of ['/healthz','/api/session']){
+            const r=await fetch(origin+p,{signal:AbortSignal.timeout(15000)})
+            console.log(p+' HTTP '+r.status)
           }
-          if(!key)process.exit(1)
-          await call('account')
-          const s=await call('senders')
-          if(s.ok)console.log('Remetente ativo: '+Boolean(s.d.senders?.some(x=>x.email.toLowerCase()===email.toLowerCase()&&x.active)))
-          const t=await call('smtp/email',{sender:{email,name:'Fluyr+'},to:[{email}],subject:'Fluyr+ — Teste de envio',htmlContent:'<p>Esta mensagem confirma o envio de teste do Fluyr+. Nenhuma alteracao na sua conta ou senha.</p>'})
-          console.log('Mensagem aceita: '+Boolean(t.ok&&t.d.messageId))
+          const r=await fetch(origin+'/api/resend',{method:'POST',headers:{origin,'content-type':'application/json'},body:JSON.stringify({email}),signal:AbortSignal.timeout(25000)})
+          const d=await r.json().catch(()=>({}))
+          console.log('Reenvio oficial HTTP '+r.status+'; aceito: '+Boolean(d.ok)+'; erro: '+(d.error||'nenhum'))
           JS
