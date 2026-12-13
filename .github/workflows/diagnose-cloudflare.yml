@@ -1,0 +1,62 @@
+name: Diagnostico seguro Cloudflare Fluyr+
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/diagnose-cloudflare.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  diagnose:
+    if: github.ref == 'refs/heads/main'
+    environment: fluyr-production
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Verificar formato e autorizacao sem revelar credenciais
+        env:
+          CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CF_ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          node --input-type=module <<'JS'
+          const raw=process.env.CF_TOKEN||'';
+          const account=(process.env.CF_ACCOUNT||'').trim();
+          let token=raw.trim();
+          const out=(k,v)=>console.log(k+': '+v);
+          out('token presente',Boolean(raw));
+          out('espacos nas extremidades',token!==raw);
+          const bearer=/^Bearer\s+/i.test(token);
+          out('prefixo Bearer indevido',bearer);
+          if(bearer) token=token.replace(/^Bearer\s+/i,'').trim();
+          const quoted=/^["'].*["']$/.test(token);
+          out('aspas indevidas',quoted);
+          if(quoted) token=token.slice(1,-1).trim();
+          out('espaco ou quebra interna',/\s/.test(token));
+          out('parece comando em vez de token',/^(curl|export|Authorization|CLOUDFLARE_API_TOKEN)/i.test(token));
+          const accountOK=/^[a-f0-9]{32}$/i.test(account);
+          out('ID da conta tem formato valido',accountOK);
+          const type=token.startsWith('cfut_')?'usuario':token.startsWith('cfat_')?'conta':'outro';
+          out('tipo de prefixo',type);
+          const plausible=/^[A-Za-z0-9_-]{30,120}$/.test(token);
+          out('formato basico de token plausivel',plausible);
+          if(!plausible||!accountOK){process.exitCode=1;returnResult();}
+          else {
+            async function check(label,path){
+              try {
+                const r=await fetch('https://api.cloudflare.com/client/v4'+path,{headers:{Authorization:'Bearer '+token},redirect:'error',signal:AbortSignal.timeout(15000)});
+                const body=await r.json().catch(()=>({}));
+                out(label+' HTTP',r.status);
+                out(label+' sucesso',body.success===true);
+                out(label+' codigos',Array.isArray(body.errors)?body.errors.map(e=>Number(e.code)).filter(Number.isFinite).join(','):'');
+                if(label==='verificacao token')out('token ativo',body.result?.status==='active');
+                return body.success===true;
+              } catch {out(label,'falha de rede ou resposta invalida');return false;}
+            }
+            const verified=await check('verificacao token',type==='conta'?'/accounts/'+account+'/tokens/verify':'/user/tokens/verify');
+            if(verified){
+              const allowed=await check('acesso Workers','/accounts/'+account+'/workers/scripts');
+              if(!allowed)process.exitCode=1;
+            } else process.exitCode=1;
+          }
+          function returnResult(){}
+          JS
