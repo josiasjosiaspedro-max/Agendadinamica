@@ -6,6 +6,7 @@ import { DatabaseSync } from 'node:sqlite'
 import { promisify } from 'node:util'
 import * as webpush from 'web-push'
 import nodemailer from 'nodemailer'
+import { brevoMailer } from './mail.mjs'
 import { kinds } from '../src/domain.js'
 import { setUpPush, validSubscription } from './notifications.mjs'
 import { googleCalendar } from './google-calendar.mjs'
@@ -13,8 +14,9 @@ import { readAttachment, writeAttachment } from './attachments.mjs'
 
 // Refuse unsafe production startup before creating the database or scheduling reminders.
 if (process.env.FLUYR_REQUIRE_PRODUCTION === '1') {
-  const required = ['PUBLIC_ORIGIN','DATA_DIR','SMTP_URL','MAIL_FROM','VAPID_SUBJECT']
+  const required = ['PUBLIC_ORIGIN','DATA_DIR','MAIL_FROM','VAPID_SUBJECT']
   const missing = required.filter(key => !process.env[key]?.trim())
+  if (!process.env.SMTP_URL?.trim() && !process.env.BREVO_API_KEY?.trim()) missing.push('SMTP_URL ou BREVO_API_KEY')
   if (missing.length) throw new Error('Configuração de produção incompleta: '+missing.join(', '))
   const publicOrigin = new URL(process.env.PUBLIC_ORIGIN)
   if (publicOrigin.protocol !== 'https:' || publicOrigin.origin !== process.env.PUBLIC_ORIGIN) {
@@ -41,7 +43,7 @@ catch (err) {
   writeFileSync(vapidPath,JSON.stringify(vapid),{ mode:0o600,flag:'wx' })
 }
 const push = setUpPush(db,vapid)
-const mailer = process.env.SMTP_URL && nodemailer.createTransport(process.env.SMTP_URL)
+const mailer = process.env.BREVO_API_KEY ? brevoMailer(process.env.BREVO_API_KEY, process.env.MAIL_FROM) : process.env.SMTP_URL && nodemailer.createTransport(process.env.SMTP_URL)
 const production = Boolean(process.env.PUBLIC_ORIGIN)
 const google = Boolean(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET)
 const scrypt = promisify(derive)
